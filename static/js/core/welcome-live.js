@@ -25,7 +25,6 @@
         ais: { label: 'Vessels', href: '/ais/dashboard' },
         dsc: { label: 'DSC', href: '/ais/dashboard' },
         aprs: { label: 'APRS', href: '/aprs/dashboard' },
-        meshtastic: { label: 'Meshtastic', href: '/meshtastic/dashboard' },
     };
     const SOURCE_LABELS = {
         adsb: 'Aircraft', ais: 'Vessels', wifi: 'Wi-Fi', bluetooth: 'Bluetooth', sensor: '433 MHz',

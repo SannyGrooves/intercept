@@ -1,22 +1,17 @@
-"""Drone intelligence routes — multi-vector UAV detection."""
+"""Drone intelligence routes — 433/868 MHz control link detection with an RTL-SDR."""
 
 from __future__ import annotations
 
 import logging
-import os
-import platform
 import queue
 import shutil
-import subprocess
 import threading
 
 from flask import Blueprint, Response, jsonify, request
 
 import app as app_module
 from utils.constants import SSE_KEEPALIVE_INTERVAL, SSE_QUEUE_TIMEOUT
-from utils.drone import remote_id
 from utils.drone.correlator import DroneCorrelator
-from utils.drone.remote_id import RemoteIDScanner
 from utils.drone.rf_detector import RFDetector
 from utils.responses import api_error
 from utils.sse import sse_stream_fanout
@@ -27,7 +22,6 @@ logger = logging.getLogger("intercept.drone")
 drone_bp = Blueprint("drone", __name__, url_prefix="/drone")
 
 _correlator: DroneCorrelator | None = None
-_remote_id_scanner: RemoteIDScanner | None = None
 _rf_detector: RFDetector | None = None
 _obs_queue: queue.Queue | None = None  # raw observations from scanners/detectors
 _relay_thread: threading.Thread | None = None
@@ -50,13 +44,11 @@ def _relay_observations() -> None:
 
 
 def _ensure_workers() -> None:
-    global _correlator, _remote_id_scanner, _rf_detector, _obs_queue, _relay_thread
+    global _correlator, _rf_detector, _obs_queue, _relay_thread
     if _obs_queue is None:
         _obs_queue = queue.Queue(maxsize=512)
     if _correlator is None:
         _correlator = DroneCorrelator(output_queue=app_module.drone_queue)
-    if _remote_id_scanner is None:
-        _remote_id_scanner = RemoteIDScanner(output_queue=_obs_queue)
     if _rf_detector is None:
         _rf_detector = RFDetector(output_queue=_obs_queue)
     if _relay_thread is None or not _relay_thread.is_alive():
@@ -66,71 +58,8 @@ def _ensure_workers() -> None:
 
 @drone_bp.route("/devices")
 def devices():
-    """Return available WiFi interfaces and SDR devices for drone detection."""
-    result: dict = {"wifi_interfaces": [], "sdr_devices": []}
-
-    # WiFi interfaces via iw/iwconfig
-    if platform.system() == "Darwin":
-        try:
-            out = subprocess.run(
-                ["networksetup", "-listallhardwareports"],
-                capture_output=True,
-                text=True,
-                timeout=5,
-            ).stdout
-            lines = out.split("\n")
-            for i, line in enumerate(lines):
-                if "Wi-Fi" in line or "AirPort" in line:
-                    port = line.replace("Hardware Port:", "").strip()
-                    for j in range(i + 1, min(i + 3, len(lines))):
-                        if "Device:" in lines[j]:
-                            dev = lines[j].split("Device:")[1].strip()
-                            result["wifi_interfaces"].append(
-                                {
-                                    "name": dev,
-                                    "display_name": f"{port} ({dev})",
-                                    "type": "internal",
-                                    "monitor_capable": False,
-                                }
-                            )
-                            break
-        except (FileNotFoundError, subprocess.TimeoutExpired, subprocess.SubprocessError):
-            pass
-    else:
-        try:
-            out = subprocess.run(["iw", "dev"], capture_output=True, text=True, timeout=5).stdout
-            current: str | None = None
-            for line in out.split("\n"):
-                line = line.strip()
-                if line.startswith("Interface"):
-                    current = line.split()[1]
-                elif current and "type" in line:
-                    iface_type = line.split()[-1]
-                    result["wifi_interfaces"].append(
-                        {
-                            "name": current,
-                            "display_name": f"{current} ({iface_type})",
-                            "type": iface_type,
-                            "monitor_capable": True,
-                        }
-                    )
-                    current = None
-        except (FileNotFoundError, subprocess.TimeoutExpired, subprocess.SubprocessError):
-            try:
-                out = subprocess.run(["iwconfig"], capture_output=True, text=True, timeout=5).stdout
-                for line in out.split("\n"):
-                    if "IEEE 802.11" in line:
-                        iface = line.split()[0]
-                        result["wifi_interfaces"].append(
-                            {
-                                "name": iface,
-                                "display_name": f"{iface} (managed)",
-                                "type": "managed",
-                                "monitor_capable": True,
-                            }
-                        )
-            except (FileNotFoundError, subprocess.TimeoutExpired, subprocess.SubprocessError):
-                pass
+    """Return available SDR devices for drone detection."""
+    result: dict = {"sdr_devices": []}
 
     # SDR devices
     try:
@@ -147,24 +76,7 @@ def devices():
     except Exception:
         pass
 
-    running_as_root = os.geteuid() == 0
-    warnings = []
-    if not running_as_root:
-        warnings.append(
-            {
-                "type": "privileges",
-                "message": "Not running as root — WiFi monitor mode may be unavailable.",
-            }
-        )
-
-    return jsonify(
-        {
-            "status": "ok",
-            "devices": result,
-            "running_as_root": running_as_root,
-            "warnings": warnings,
-        }
-    )
+    return jsonify({"status": "ok", "devices": result})
 
 
 @drone_bp.route("/status")
@@ -187,76 +99,38 @@ def contacts():
 
 @drone_bp.route("/start", methods=["POST"])
 def start():
-    """Start every detection source that can run, or fail naming why none can.
-
-    Each source is optional: Remote ID needs scapy and a Wi-Fi interface,
-    433/868 MHz needs rtl_433 and a free RTL-SDR (claimed here), and
-    2.4/5.8 GHz needs hackrf_sweep.
-    """
+    """Start rtl_433 on a free RTL-SDR, or fail saying why it cannot run."""
     global _drone_running, _claimed_device
     body = request.json or {}
-    wifi_iface = body.get("wifi_iface") or None
     try:
         rtl_index = validate_device_index(body.get("rtl_sdr_index", 0))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
-    use_hackrf = bool(body.get("use_hackrf", True))
 
     with _drone_lock:
         if _drone_running:
             return jsonify({"status": "ok", "running": True, "vectors": list(_drone_vectors)})
 
-        vectors, unavailable = [], []
-        if not remote_id.SCAPY_AVAILABLE:
-            unavailable.append("Remote ID: scapy is not installed")
-        elif not wifi_iface:
-            unavailable.append("Remote ID: no Wi-Fi interface selected")
-        else:
-            vectors.append("REMOTE_ID")
-
-        claimed = None
         if not shutil.which("rtl_433"):
-            unavailable.append("433/868 MHz: rtl_433 not found")
-        else:
-            error = app_module.claim_sdr_device(rtl_index, "drone")
-            if error:
-                unavailable.append(f"433/868 MHz: {error}")
-            else:
-                claimed = rtl_index
-                vectors.append("RTL433")
-
-        if not use_hackrf:
-            pass
-        elif not shutil.which("hackrf_sweep"):
-            unavailable.append("2.4/5.8 GHz: hackrf_sweep not found")
-        else:
-            vectors.append("HACKRF")
-
-        if not vectors:
-            return api_error(
-                "No drone detection source is available. " + "; ".join(unavailable) + ".",
-                400,
-                error_type="TOOL_MISSING",
-            )
+            return api_error("Drone detection needs rtl_433, which was not found.", 400, error_type="TOOL_MISSING")
+        error = app_module.claim_sdr_device(rtl_index, "drone")
+        if error:
+            return api_error(f"433/868 MHz: {error}", 400, error_type="TOOL_MISSING")
 
         _ensure_workers()
-        if "REMOTE_ID" in vectors:
-            _remote_id_scanner.start(wifi_iface=wifi_iface)
-        _rf_detector.start(rtl_sdr_index=claimed, use_hackrf="HACKRF" in vectors)
-        _claimed_device = claimed
-        _drone_vectors[:] = vectors
+        _rf_detector.start(rtl_sdr_index=rtl_index)
+        _claimed_device = rtl_index
+        _drone_vectors[:] = ["RTL433"]
         _drone_running = True
-        logger.info("Drone detection started: %s", ", ".join(vectors))
+        logger.info("Drone detection started on RTL-SDR %s", rtl_index)
 
-    return jsonify({"status": "ok", "running": True, "vectors": vectors, "unavailable": unavailable})
+    return jsonify({"status": "ok", "running": True, "vectors": ["RTL433"], "unavailable": []})
 
 
 @drone_bp.route("/stop", methods=["POST"])
 def stop():
     global _drone_running, _claimed_device
     with _drone_lock:
-        if _remote_id_scanner:
-            _remote_id_scanner.stop()
         if _rf_detector:
             _rf_detector.stop()
         if _obs_queue is not None:

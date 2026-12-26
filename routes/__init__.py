@@ -13,19 +13,13 @@ def register_blueprints(app):
     from .ais import ais_bp
     from .alerts import alerts_bp
     from .aprs import aprs_bp
-    from .bluetooth import bluetooth_bp
-    from .bluetooth_v2 import bluetooth_v2_bp
-    from .bt_locate import bt_locate_bp
     from .controller import controller_bp
-    from .correlation import correlation_bp
     from .drone import drone_bp
     from .dsc import dsc_bp
     from .gps import gps_bp
     from .ground_station import ground_station_bp
     from .identity_management import identity_bp
     from .listening_post import receiver_bp
-    from .meshcore import meshcore_bp
-    from .meshtastic import meshtastic_bp
     from .messages import messages_bp
     from .meteor_websocket import meteor_bp
     from .morse import morse_bp
@@ -44,7 +38,6 @@ def register_blueprints(app):
     from .spy_stations import spy_stations_bp
     from .sstv import sstv_bp
     from .sstv_general import sstv_general_bp
-    from .subghz import subghz_bp
     from .system import system_bp
     from .tscm import init_tscm_state, tscm_bp
     from .updater import updater_bp
@@ -52,16 +45,10 @@ def register_blueprints(app):
     from .weather_sat import weather_sat_bp
     from .websdr import websdr_bp
     from .wefax import wefax_bp
-    from .wifi import wifi_bp
-    from .wifi_v2 import wifi_v2_bp
 
     app.register_blueprint(pager_bp)
     app.register_blueprint(sensor_bp)
     app.register_blueprint(rtlamr_bp)
-    app.register_blueprint(wifi_bp)
-    app.register_blueprint(wifi_v2_bp)  # New unified WiFi API
-    app.register_blueprint(bluetooth_bp)
-    app.register_blueprint(bluetooth_v2_bp)  # New unified Bluetooth API
     app.register_blueprint(adsb_bp)
     app.register_blueprint(ais_bp)
     app.register_blueprint(dsc_bp)  # VHF DSC maritime distress
@@ -71,10 +58,7 @@ def register_blueprints(app):
     app.register_blueprint(satellite_bp)
     app.register_blueprint(gps_bp)
     app.register_blueprint(settings_bp)
-    app.register_blueprint(correlation_bp)
     app.register_blueprint(receiver_bp)
-    app.register_blueprint(meshtastic_bp)
-    app.register_blueprint(meshcore_bp)
     app.register_blueprint(tscm_bp)
     app.register_blueprint(spy_stations_bp)
     app.register_blueprint(controller_bp)  # Remote agent controller
@@ -86,8 +70,6 @@ def register_blueprints(app):
     app.register_blueprint(websdr_bp)  # HF/Shortwave WebSDR
     app.register_blueprint(alerts_bp)  # Cross-mode alerts
     app.register_blueprint(recordings_bp)  # Session recordings
-    app.register_blueprint(subghz_bp)  # SubGHz transceiver (HackRF)
-    app.register_blueprint(bt_locate_bp)  # BT Locate SAR device tracking
     app.register_blueprint(space_weather_bp)  # Space weather monitoring
     app.register_blueprint(signalid_bp)  # External signal ID enrichment
     app.register_blueprint(wefax_bp)  # WeFax HF weather fax decoder

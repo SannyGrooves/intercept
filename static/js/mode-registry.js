@@ -28,24 +28,6 @@ window.INTERCEPT_MODES = {
         visuals: false,
         destroy: () => { if (eventSource) { eventSource.close(); eventSource = null; } },
     },
-    subghz: {
-        label: 'SubGHz', indicator: 'SUBGHZ', outputTitle: 'SubGHz Transceiver', group: 'signals',
-        elementId: 'subghzMode',
-        visuals: true,
-        module: 'SubGhz',
-        init: () => {
-            SubGhz.init();
-        },
-    },
-    gps: {
-        label: 'GPS', indicator: 'GPS', outputTitle: 'GPS Receiver', group: 'tracking',
-        elementId: 'gpsMode',
-        visuals: true,
-        module: 'GPS',
-        init: () => {
-            GPS.init();
-        },
-    },
     radiosonde: {
         label: 'Radiosonde', indicator: 'SONDE', outputTitle: 'Radiosonde Decoder', group: 'tracking',
         elementId: 'radiosondeMode',
@@ -126,55 +108,6 @@ window.INTERCEPT_MODES = {
         module: 'MeteorScatter',
         init: () => {
             MeteorScatter.init();
-        },
-    },
-    wifi: {
-        label: 'WiFi', indicator: 'WIFI', outputTitle: 'WiFi Scanner', group: 'wireless',
-        elementId: 'wifiMode',
-        visuals: true,
-        module: 'WiFiMode',
-        init: () => {
-            refreshWifiInterfaces();
-            initRadar();
-            initWatchList();
-            // Initialize v2 WiFi components
-            if (typeof WiFiMode !== 'undefined') {
-                WiFiMode.init();
-            }
-        },
-    },
-    bluetooth: {
-        label: 'Bluetooth', indicator: 'BLUETOOTH', outputTitle: 'Bluetooth Scanner', group: 'wireless',
-        elementId: 'bluetoothMode',
-        visuals: true,
-        module: 'BluetoothMode',
-        init: () => {
-            refreshBtInterfaces();
-            initBtRadar();
-        },
-    },
-    bt_locate: {
-        label: 'BT Locate', indicator: 'BT LOCATE', outputTitle: 'BT Locate — SAR Tracker', group: 'wireless',
-        elementId: 'btLocateMode',
-        visuals: true,
-        module: 'BtLocate',
-        init: () => {
-            BtLocate.init();
-            setTimeout(() => {
-                if (typeof BtLocate !== 'undefined' && BtLocate.invalidateMap) BtLocate.invalidateMap();
-            }, 100);
-            setTimeout(() => {
-                if (typeof BtLocate !== 'undefined' && BtLocate.invalidateMap) BtLocate.invalidateMap();
-            }, 320);
-        },
-    },
-    wifi_locate: {
-        label: 'WiFi Locate', indicator: 'WF LOCATE', outputTitle: 'WiFi Locate', group: 'wireless',
-        elementId: 'wflMode',
-        visuals: true,
-        module: 'WiFiLocate',
-        init: () => {
-            WiFiLocate.init();
         },
     },
     tscm: {

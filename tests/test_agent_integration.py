@@ -287,62 +287,6 @@ class TestSBSParsing:
         assert len(agent.adsb_aircraft) == 0
 
 
-class TestAirodumpParsing:
-    """Tests for airodump-ng CSV parsing using Intercept's parser."""
-
-    def test_intercept_parser_available(self):
-        """Intercept's airodump parser should be importable."""
-        from utils.wifi.parsers.airodump import parse_airodump_csv
-
-        assert callable(parse_airodump_csv)
-
-    def test_parse_csv_networks_with_intercept_parser(self, temp_csv_file):
-        """Intercept parser should parse network section of CSV."""
-        from utils.wifi.parsers.airodump import parse_airodump_csv
-
-        networks, clients = parse_airodump_csv(temp_csv_file + "-01.csv")
-
-        assert len(networks) >= 3
-
-        # Find HomeWiFi network by BSSID
-        home_wifi = next((n for n in networks if n.bssid == "00:11:22:33:44:55"), None)
-        assert home_wifi is not None
-        assert home_wifi.essid == "HomeWiFi"
-        assert home_wifi.channel == 6
-        assert home_wifi.rssi == -55
-        assert "WPA2" in home_wifi.security  # Could be 'WPA2' or 'WPA/WPA2'
-
-    def test_parse_csv_clients_with_intercept_parser(self, temp_csv_file):
-        """Intercept parser should parse client section of CSV."""
-        from utils.wifi.parsers.airodump import parse_airodump_csv
-
-        networks, clients = parse_airodump_csv(temp_csv_file + "-01.csv")
-
-        assert len(clients) >= 2
-        # Client should have MAC and associated BSSID
-        assert any(c.get("mac") == "CA:FE:BA:BE:00:01" for c in clients)
-
-    def test_agent_uses_intercept_parser(self, agent, temp_csv_file):
-        """Agent should use Intercept's parser when available."""
-        networks, clients = agent._parse_airodump_csv(temp_csv_file + "-01.csv", None)
-
-        # Should return dict format
-        assert isinstance(networks, dict)
-        assert len(networks) >= 3
-
-        # Check a network entry
-        home_wifi = networks.get("00:11:22:33:44:55")
-        assert home_wifi is not None
-        assert home_wifi["essid"] == "HomeWiFi"
-        assert home_wifi["channel"] == 6
-
-    def test_parse_csv_clients(self, agent, temp_csv_file):
-        """Agent should parse clients correctly."""
-        networks, clients = agent._parse_airodump_csv(temp_csv_file + "-01.csv", None)
-
-        assert len(clients) >= 2
-
-
 # =============================================================================
 # Live Tool Tests (Require Hardware)
 # =============================================================================

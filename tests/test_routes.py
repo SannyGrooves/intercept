@@ -59,18 +59,8 @@ class TestHealthEndpoint:
         assert "pager" in processes
         assert "sensor" in processes
         assert "adsb" in processes
-        assert "wifi" in processes
-        assert "bluetooth" in processes
-
-    def test_health_reports_a_connected_meshtastic_node(self, client):
-        """The welcome page shows a Meshtastic chip only while a node is connected."""
-        from types import SimpleNamespace
-
-        with patch("utils.meshtastic._client", None):
-            assert client.get("/health").get_json()["processes"]["meshtastic"] is False
-        with patch("utils.meshtastic._client", SimpleNamespace(is_running=True)):
-            assert client.get("/health").get_json()["processes"]["meshtastic"] is True
-
+        assert "wifi" not in processes
+        assert "bluetooth" not in processes
 
 class TestDevicesEndpoint:
     """Tests for devices endpoint."""
@@ -239,29 +229,6 @@ class TestSettingsEndpoints:
         assert response.status_code == 400
 
 
-class TestCorrelationEndpoints:
-    """Tests for correlation API endpoints."""
-
-    def test_get_correlations(self, client):
-        """Test getting device correlations."""
-        response = client.get("/correlation")
-        assert response.status_code == 200
-
-        data = json.loads(response.data)
-        assert data["status"] == "success"
-        assert "correlations" in data
-        assert "wifi_count" in data
-        assert "bt_count" in data
-
-    def test_correlations_with_confidence_filter(self, client):
-        """Test correlation endpoint respects confidence filter."""
-        response = client.get("/correlation?min_confidence=0.8")
-        assert response.status_code == 200
-
-        data = json.loads(response.data)
-        assert data["status"] == "success"
-
-
 class TestListeningPostEndpoints:
     """Tests for listening post endpoints."""
 
@@ -387,29 +354,5 @@ class TestExportEndpoints:
     def test_export_aircraft_csv(self, client):
         """Test exporting aircraft data as CSV."""
         response = client.get("/export/aircraft?format=csv")
-        assert response.status_code == 200
-        assert "text/csv" in response.content_type
-
-    def test_export_wifi_json(self, client):
-        """Test exporting WiFi data as JSON."""
-        response = client.get("/export/wifi?format=json")
-        assert response.status_code == 200
-        assert response.content_type == "application/json"
-
-    def test_export_wifi_csv(self, client):
-        """Test exporting WiFi data as CSV."""
-        response = client.get("/export/wifi?format=csv")
-        assert response.status_code == 200
-        assert "text/csv" in response.content_type
-
-    def test_export_bluetooth_json(self, client):
-        """Test exporting Bluetooth data as JSON."""
-        response = client.get("/export/bluetooth?format=json")
-        assert response.status_code == 200
-        assert response.content_type == "application/json"
-
-    def test_export_bluetooth_csv(self, client):
-        """Test exporting Bluetooth data as CSV."""
-        response = client.get("/export/bluetooth?format=csv")
         assert response.status_code == 200
         assert "text/csv" in response.content_type

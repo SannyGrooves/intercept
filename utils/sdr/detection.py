@@ -35,16 +35,6 @@ _all_devices_cache_ts: float = 0.0
 _ALL_DEVICES_CACHE_TTL_SECONDS = 30.0
 
 
-def _hackrf_probe_blocked() -> bool:
-    """Return True when probing HackRF would interfere with an active stream."""
-    try:
-        from utils.subghz import get_subghz_manager
-
-        return get_subghz_manager().active_mode in {"rx", "decode", "tx", "sweep"}
-    except Exception:
-        return False
-
-
 def _get_capabilities_for_type(sdr_type: SDRType) -> SDRCapabilities:
     """Get default capabilities for an SDR type."""
     # Import here to avoid circular imports
@@ -430,11 +420,6 @@ def detect_hackrf_devices() -> list[SDRDevice]:
     """
     global _hackrf_cache, _hackrf_cache_ts
     now = time.time()
-
-    # While HackRF is actively streaming in SubGHz mode, skip probe calls.
-    # Re-running hackrf_info during active RX/TX can disrupt the USB stream.
-    if _hackrf_probe_blocked():
-        return list(_hackrf_cache)
 
     if _hackrf_cache and (now - _hackrf_cache_ts) < _HACKRF_CACHE_TTL_SECONDS:
         return list(_hackrf_cache)

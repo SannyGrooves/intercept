@@ -539,7 +539,7 @@ def proxy_mode_stream(agent_id: int, mode: str):
 
 # Endpoint prefixes that may be reached through the generic proxy. Extend this
 # list instead of writing new per-endpoint proxy routes.
-PROXY_ALLOWED_PREFIXES = ("wifi/v2/",)
+PROXY_ALLOWED_PREFIXES: tuple[str, ...] = ()
 
 
 @controller_bp.route("/agents/<int:agent_id>/proxy/<path:subpath>", methods=["GET"])
@@ -573,50 +573,6 @@ def proxy_passthrough(agent_id: int, subpath: str):
             }
         )
     except (AgentHTTPError, AgentConnectionError) as e:
-        return api_error(f"Agent error: {e}", 502)
-
-
-@controller_bp.route("/agents/<int:agent_id>/wifi/monitor", methods=["POST"])
-def proxy_wifi_monitor(agent_id: int):
-    """Toggle monitor mode on a remote agent's WiFi interface."""
-    agent = get_agent(agent_id)
-    if not agent:
-        return api_error("Agent not found", 404)
-
-    data = request.json or {}
-
-    try:
-        client = create_client_from_agent(agent)
-        result = client.post("/wifi/monitor", data)
-
-        # Refresh agent capabilities after monitor mode toggle so UI stays in sync
-        if result.get("status") == "success":
-            try:
-                metadata = client.refresh_metadata()
-                if metadata.get("healthy"):
-                    caps = metadata.get("capabilities") or {}
-                    agent_interfaces = caps.get("interfaces", {})
-                    if not agent_interfaces.get("sdr_devices") and caps.get("devices"):
-                        agent_interfaces["sdr_devices"] = caps.get("devices", [])
-                    update_agent(
-                        agent_id, capabilities=caps.get("modes"), interfaces=agent_interfaces, update_last_seen=True
-                    )
-            except Exception:
-                pass  # Non-fatal if refresh fails
-
-        return jsonify(
-            {
-                "status": result.get("status", "error"),
-                "agent_id": agent_id,
-                "agent_name": agent["name"],
-                "monitor_interface": result.get("monitor_interface"),
-                "message": result.get("message"),
-            }
-        )
-
-    except AgentConnectionError as e:
-        return api_error(f"Cannot connect to agent: {e}", 503)
-    except AgentHTTPError as e:
         return api_error(f"Agent error: {e}", 502)
 
 

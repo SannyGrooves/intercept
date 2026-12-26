@@ -53,11 +53,8 @@ from config import (
 from utils.cleanup import DataStore, cleanup_manager
 from utils.constants import (
     MAX_AIRCRAFT_AGE_SECONDS,
-    MAX_BT_DEVICE_AGE_SECONDS,
-    MAX_DEAUTH_ALERTS_AGE_SECONDS,
     MAX_DSC_MESSAGE_AGE_SECONDS,
     MAX_VESSEL_AGE_SECONDS,
-    MAX_WIFI_NETWORK_AGE_SECONDS,
     QUEUE_MAX_SIZE,
 )
 from utils.dependencies import check_all_dependencies, check_tool
@@ -262,16 +259,6 @@ sensor_process = None
 sensor_queue = queue.Queue(maxsize=QUEUE_MAX_SIZE)
 sensor_lock = threading.Lock()
 
-# WiFi
-wifi_process = None
-wifi_queue = queue.Queue(maxsize=QUEUE_MAX_SIZE)
-wifi_lock = threading.Lock()
-
-# Bluetooth
-bt_process = None
-bt_queue = queue.Queue(maxsize=QUEUE_MAX_SIZE)
-bt_lock = threading.Lock()
-
 # ADS-B aircraft
 adsb_process = None
 adsb_queue = queue.Queue(maxsize=QUEUE_MAX_SIZE)
@@ -321,10 +308,6 @@ tscm_lock = threading.Lock()
 # Ground Station automation
 ground_station_queue = queue.Queue(maxsize=QUEUE_MAX_SIZE)
 
-# SubGHz Transceiver (HackRF)
-subghz_queue = queue.Queue(maxsize=QUEUE_MAX_SIZE)
-subghz_lock = threading.Lock()
-
 # Radiosonde weather balloon tracking
 radiosonde_process = None
 radiosonde_queue = queue.Queue(maxsize=QUEUE_MAX_SIZE)
@@ -345,11 +328,6 @@ ook_process = None
 ook_queue = queue.Queue(maxsize=QUEUE_MAX_SIZE)
 ook_lock = threading.Lock()
 
-# Deauth Attack Detection
-deauth_detector = None
-deauth_detector_queue = queue.Queue(maxsize=QUEUE_MAX_SIZE)
-deauth_detector_lock = threading.Lock()
-
 # Drone Intelligence
 drone_queue = queue.Queue(maxsize=QUEUE_MAX_SIZE)
 
@@ -361,18 +339,6 @@ drone_queue = queue.Queue(maxsize=QUEUE_MAX_SIZE)
 logging_enabled = False
 log_file_path = "pager_messages.log"
 
-# WiFi state - using DataStore for automatic cleanup
-wifi_monitor_interface = None
-wifi_networks = DataStore(max_age_seconds=MAX_WIFI_NETWORK_AGE_SECONDS, name="wifi_networks")
-wifi_clients = DataStore(max_age_seconds=MAX_WIFI_NETWORK_AGE_SECONDS, name="wifi_clients")
-wifi_handshakes = []  # Captured handshakes (list, not auto-cleaned)
-
-# Bluetooth state - using DataStore for automatic cleanup
-bt_interface = None
-bt_devices = DataStore(max_age_seconds=MAX_BT_DEVICE_AGE_SECONDS, name="bt_devices")
-bt_beacons = DataStore(max_age_seconds=MAX_BT_DEVICE_AGE_SECONDS, name="bt_beacons")
-bt_services = {}  # MAC -> list of services (not auto-cleaned, user-requested)
-
 # Aircraft (ADS-B) state - using DataStore for automatic cleanup
 adsb_aircraft = DataStore(max_age_seconds=MAX_AIRCRAFT_AGE_SECONDS, name="adsb_aircraft")
 
@@ -382,21 +348,13 @@ ais_vessels = DataStore(max_age_seconds=MAX_VESSEL_AGE_SECONDS, name="ais_vessel
 # DSC (Digital Selective Calling) state - using DataStore for automatic cleanup
 dsc_messages = DataStore(max_age_seconds=MAX_DSC_MESSAGE_AGE_SECONDS, name="dsc_messages")
 
-# Deauth alerts - using DataStore for automatic cleanup
-deauth_alerts = DataStore(max_age_seconds=MAX_DEAUTH_ALERTS_AGE_SECONDS, name="deauth_alerts")
-
 # Satellite state
 satellite_passes = []  # Predicted satellite passes (not auto-cleaned, calculated)
 
 # Register data stores with cleanup manager
-cleanup_manager.register(wifi_networks)
-cleanup_manager.register(wifi_clients)
-cleanup_manager.register(bt_devices)
-cleanup_manager.register(bt_beacons)
 cleanup_manager.register(adsb_aircraft)
 cleanup_manager.register(ais_vessels)
 cleanup_manager.register(dsc_messages)
-cleanup_manager.register(deauth_alerts)
 
 # ============================================
 # SDR DEVICE REGISTRY
@@ -905,92 +863,6 @@ def export_aircraft() -> Response:
         )
 
 
-@app.route("/export/wifi", methods=["GET"])
-def export_wifi() -> Response:
-    """Export WiFi networks as JSON or CSV."""
-    import csv
-    import io
-
-    format_type = request.args.get("format", "json").lower()
-
-    if format_type == "csv":
-        output = io.StringIO()
-        writer = csv.writer(output)
-        writer.writerow(["bssid", "ssid", "channel", "signal", "encryption", "clients"])
-
-        for bssid, net in wifi_networks.items():
-            writer.writerow(
-                [
-                    bssid,
-                    net.get("ssid", "") if isinstance(net, dict) else "",
-                    net.get("channel", "") if isinstance(net, dict) else "",
-                    net.get("signal", "") if isinstance(net, dict) else "",
-                    net.get("encryption", "") if isinstance(net, dict) else "",
-                    net.get("clients", 0) if isinstance(net, dict) else 0,
-                ]
-            )
-
-        response = Response(output.getvalue(), mimetype="text/csv")
-        response.headers["Content-Disposition"] = "attachment; filename=wifi_networks.csv"
-        return response
-    else:
-        return jsonify(
-            {
-                "timestamp": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).replace(tzinfo=None).isoformat(),
-                "networks": wifi_networks.values(),
-                "clients": wifi_clients.values(),
-            }
-        )
-
-
-@app.route("/export/bluetooth", methods=["GET"])
-def export_bluetooth() -> Response:
-    """Export Bluetooth devices as JSON or CSV."""
-    import csv
-    import io
-
-    format_type = request.args.get("format", "json").lower()
-
-    if format_type == "csv":
-        output = io.StringIO()
-        writer = csv.writer(output)
-        writer.writerow(["mac", "name", "rssi", "type", "manufacturer", "last_seen"])
-
-        for mac, dev in bt_devices.items():
-            writer.writerow(
-                [
-                    mac,
-                    dev.get("name", "") if isinstance(dev, dict) else "",
-                    dev.get("rssi", "") if isinstance(dev, dict) else "",
-                    dev.get("type", "") if isinstance(dev, dict) else "",
-                    dev.get("manufacturer", "") if isinstance(dev, dict) else "",
-                    dev.get("lastSeen", "") if isinstance(dev, dict) else "",
-                ]
-            )
-
-        response = Response(output.getvalue(), mimetype="text/csv")
-        response.headers["Content-Disposition"] = "attachment; filename=bluetooth_devices.csv"
-        return response
-    else:
-        return jsonify(
-            {
-                "timestamp": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).replace(tzinfo=None).isoformat(),
-                "devices": bt_devices.values(),
-                "beacons": bt_beacons.values(),
-            }
-        )
-
-
-def _get_subghz_active() -> bool:
-    """Check if SubGHz manager has an active process."""
-    try:
-        from utils.subghz import get_subghz_manager
-
-        return get_subghz_manager().active_mode != "idle"
-    except Exception:
-        return False
-
-
 def _get_singleton_running(module_path: str, getter_name: str, attr: str) -> bool:
     """Safely check if a singleton-based mode is running without creating instances."""
     try:
@@ -1016,63 +888,6 @@ def _get_tscm_active() -> bool:
         return False
 
 
-def _get_bluetooth_health() -> tuple[bool, int]:
-    """Return Bluetooth active state and best-effort device count."""
-    legacy_running = bt_process is not None and (bt_process.poll() is None if bt_process else False)
-    scanner_running = False
-    scanner_count = 0
-
-    try:
-        from utils.bluetooth.scanner import _scanner_instance as bt_scanner
-
-        if bt_scanner is not None:
-            scanner_running = bool(bt_scanner.is_scanning)
-            scanner_count = int(bt_scanner.device_count)
-    except Exception:
-        scanner_running = False
-        scanner_count = 0
-
-    locate_running = False
-    try:
-        from utils.bt_locate import get_locate_session
-
-        session = get_locate_session()
-        if session and getattr(session, "active", False):
-            scanner = getattr(session, "_scanner", None)
-            locate_running = bool(scanner and scanner.is_scanning)
-    except Exception:
-        locate_running = False
-
-    return (legacy_running or scanner_running or locate_running), max(len(bt_devices), scanner_count)
-
-
-def _get_wifi_health() -> tuple[bool, int, int]:
-    """Return WiFi active state and best-effort network/client counts."""
-    legacy_running = wifi_process is not None and (wifi_process.poll() is None if wifi_process else False)
-    scanner_running = False
-    scanner_networks = 0
-    scanner_clients = 0
-
-    try:
-        from utils.wifi.scanner import _scanner_instance as wifi_scanner
-
-        if wifi_scanner is not None:
-            status = wifi_scanner.get_status()
-            scanner_running = bool(status.is_scanning)
-            scanner_networks = int(status.networks_found or 0)
-            scanner_clients = int(status.clients_found or 0)
-    except Exception:
-        scanner_running = False
-        scanner_networks = 0
-        scanner_clients = 0
-
-    return (
-        legacy_running or scanner_running,
-        max(len(wifi_networks), scanner_networks),
-        max(len(wifi_clients), scanner_clients),
-    )
-
-
 # Each mode's start and stop routes, so the live views can say how long a
 # decoder has run or why it failed to start. Keys match /health "processes".
 _MODE_LIFECYCLE_PATHS: dict[str, tuple[str, str]] = {
@@ -1094,9 +909,6 @@ _MODE_LIFECYCLE_PATHS: dict[str, tuple[str, str]] = {
         ("sstv_general", "/sstv-general/start", "/sstv-general/stop"),
         ("weathersat", "/weather-sat/start", "/weather-sat/stop"),
         ("wefax", "/wefax/start", "/wefax/stop"),
-        ("wifi", "/wifi/v2/scan/start", "/wifi/v2/scan/stop"),
-        ("bluetooth", "/api/bluetooth/scan/start", "/api/bluetooth/scan/stop"),
-        ("meshtastic", "/meshtastic/start", "/meshtastic/stop"),
         ("drone", "/drone/start", "/drone/stop"),
     )
     for path, action in ((start, "start"), (stop, "stop"))
@@ -1140,9 +952,6 @@ def health_check() -> Response:
     """Health check endpoint for monitoring."""
     import platform
     import time
-
-    bt_active, bt_device_count = _get_bluetooth_health()
-    wifi_active, wifi_network_count, wifi_client_count = _get_wifi_health()
 
     # Database health check
     db_ok = True
@@ -1188,22 +997,16 @@ def health_check() -> Response:
                 "acars": acars_process is not None and (acars_process.poll() is None if acars_process else False),
                 "vdl2": vdl2_process is not None and (vdl2_process.poll() is None if vdl2_process else False),
                 "aprs": aprs_process is not None and (aprs_process.poll() is None if aprs_process else False),
-                "wifi": wifi_active,
-                "bluetooth": bt_active,
                 "dsc": dsc_process is not None and (dsc_process.poll() is None if dsc_process else False),
                 "radiosonde": radiosonde_process is not None
                 and (radiosonde_process.poll() is None if radiosonde_process else False),
                 "morse": morse_process is not None and (morse_process.poll() is None if morse_process else False),
-                "subghz": _get_subghz_active(),
                 "rtlamr": rtlamr_process is not None and (rtlamr_process.poll() is None if rtlamr_process else False),
-                "meshtastic": _get_singleton_running("utils.meshtastic", "get_meshtastic_client", "is_running"),
                 "sstv": _get_singleton_running("utils.sstv", "get_sstv_decoder", "is_running"),
                 "weathersat": _get_singleton_running("utils.weather_sat", "get_weather_sat_decoder", "is_running"),
                 "wefax": _get_singleton_running("utils.wefax", "get_wefax_decoder", "is_running"),
                 "sstv_general": _get_singleton_running("utils.sstv", "get_general_sstv_decoder", "is_running"),
                 "tscm": _get_tscm_active(),
-                "gps": _get_singleton_running("utils.gps", "get_gps_reader", "is_running"),
-                "bt_locate": _get_singleton_running("utils.bt_locate", "get_locate_session", "is_active"),
                 "ook": ook_process is not None and (ook_process.poll() is None if ook_process else False),
                 "drone": _get_drone_running(),
             },
@@ -1211,9 +1014,6 @@ def health_check() -> Response:
             "data": {
                 "aircraft_count": len(adsb_aircraft),
                 "vessel_count": len(ais_vessels),
-                "wifi_networks_count": wifi_network_count,
-                "wifi_clients_count": wifi_client_count,
-                "bt_devices_count": bt_device_count,
                 "dsc_messages_count": len(dsc_messages),
             },
         }
@@ -1225,16 +1025,15 @@ def health_check() -> Response:
 @app.route("/killall", methods=["POST"])
 @(csrf.exempt if csrf else lambda f: f)
 def kill_all() -> Response:
-    """Kill all decoder, WiFi, and Bluetooth processes."""
-    global current_process, sensor_process, wifi_process, adsb_process, ais_process, acars_process
+    """Kill all decoder processes."""
+    global current_process, sensor_process, adsb_process, ais_process, acars_process
     global vdl2_process, morse_process, radiosonde_process, ook_process
-    global aprs_process, aprs_rtl_process, dsc_process, dsc_rtl_process, bt_process
+    global aprs_process, aprs_rtl_process, dsc_process, dsc_rtl_process
 
     # Import modules to reset their state
     from routes import adsb as adsb_module
     from routes import ais as ais_module
     from routes import radiosonde as radiosonde_module
-    from utils.bluetooth import reset_bluetooth_scanner
 
     killed = []
     # Exact process names (pkill -x), not substrings of any command line: as
@@ -1244,9 +1043,6 @@ def kill_all() -> Response:
         "rtl_fm",
         "multimon-ng",
         "rtl_433",
-        "airodump-ng",
-        "aireplay-ng",
-        "airmon-ng",
         "dump1090",
         "dump1090-fa",
         "dump1090-mutabi",  # dump1090-mutability: the kernel keeps 15 characters
@@ -1255,15 +1051,12 @@ def kill_all() -> Response:
         "dumpvdl2",
         "direwolf",
         "AIS-catcher",
-        "hcitool",
-        "bluetoothctl",
         "satdump",
         "rtl_tcp",
         "rtl_power",
         "rtlamr",
         "ffmpeg",
         "hackrf_transfer",
-        "hackrf_sweep",
         "rx_sdr",  # HackRF I/Q source of the csdr demod pipeline
         "csdr",
     ]
@@ -1286,9 +1079,6 @@ def kill_all() -> Response:
 
     with sensor_lock:
         sensor_process = None
-
-    with wifi_lock:
-        wifi_process = None
 
     # Reset ADS-B state
     with adsb_lock:
@@ -1340,32 +1130,6 @@ def kill_all() -> Response:
     with dsc_lock:
         dsc_process = None
         dsc_rtl_process = None
-
-    # Reset Bluetooth state (legacy)
-    with bt_lock:
-        if bt_process:
-            try:
-                bt_process.terminate()
-                bt_process.wait(timeout=2)
-            except Exception:
-                with contextlib.suppress(Exception):
-                    bt_process.kill()
-        bt_process = None
-
-    # Reset Bluetooth v2 scanner
-    try:
-        reset_bluetooth_scanner()
-        killed.append("bluetooth")
-    except Exception:
-        pass
-
-    # Reset SubGHz state
-    try:
-        from utils.subghz import get_subghz_manager
-
-        get_subghz_manager().stop_all()
-    except Exception:
-        pass
 
     # Clear SDR device registry
     with sdr_device_registry_lock:
@@ -1443,8 +1207,6 @@ def _register_event_pipelines() -> None:
         "pager": (output_queue, "pager"),
         "sensor": (sensor_queue, "sensor"),
         "rtlamr": (rtlamr_queue, "rtlamr"),
-        "wifi": (wifi_queue, "wifi"),
-        "bluetooth": (bt_queue, "bluetooth"),
         "acars": (acars_queue, "acars"),
         "vdl2": (vdl2_queue, "vdl2"),
         "aprs": (aprs_queue, "aprs"),
@@ -1555,7 +1317,6 @@ def _init_app() -> None:
         try:
             from utils.database import (
                 cleanup_old_dsc_alerts,
-                cleanup_old_meshtastic_messages,
                 cleanup_old_payloads,
                 cleanup_old_signal_history,
                 cleanup_old_timeline_entries,
@@ -1564,7 +1325,6 @@ def _init_app() -> None:
             cleanup_manager.register_db_cleanup(cleanup_old_signal_history, interval_multiplier=1440)
             cleanup_manager.register_db_cleanup(cleanup_old_timeline_entries, interval_multiplier=1440)
             cleanup_manager.register_db_cleanup(cleanup_old_dsc_alerts, interval_multiplier=1440)
-            cleanup_manager.register_db_cleanup(cleanup_old_meshtastic_messages, interval_multiplier=1440)
             cleanup_manager.register_db_cleanup(cleanup_old_payloads, interval_multiplier=1440)
             # Observations are the busiest table: every 10 minutes, not daily.
             from utils.observations import cleanup_old_observations
@@ -1658,11 +1418,11 @@ def main() -> None:
 
     print("=" * 50)
     print("  INTERCEPT // Signal Intelligence")
-    print("  Pager / 433MHz / Aircraft / ACARS / Satellite / WiFi / BT")
+    print("  Pager / 433MHz / Aircraft / ACARS / Satellite / AIS / APRS")
     print("=" * 50)
     print()
 
-    # Check if running as root (required for WiFi monitor mode, some BT operations)
+    # Check if running as root (needed for USB SDR access on some systems)
     import os
 
     if os.geteuid() != 0:
@@ -1670,8 +1430,6 @@ def main() -> None:
         print("  ⚠️  WARNING: Not running as root/sudo")
         print("=" * 50)
         print("  Some features require root privileges:")
-        print("    - WiFi monitor mode and scanning")
-        print("    - Bluetooth low-level operations")
         print("    - RTL-SDR access (on some systems)")
         print()
         print("  To run with full capabilities:")

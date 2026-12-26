@@ -9,9 +9,6 @@ from __future__ import annotations
 
 import logging
 import os
-import platform
-import re
-import subprocess
 
 from flask import Response, jsonify, request
 
@@ -44,8 +41,8 @@ def start_sweep():
     baseline_id = data.get("baseline_id")
     if baseline_id in ("", None):
         baseline_id = None
-    wifi_enabled = data.get("wifi", True)
-    bt_enabled = data.get("bluetooth", True)
+    wifi_enabled = False  # no WiFi scanning on an RTL-SDR
+    bt_enabled = False  # no Bluetooth scanning on an RTL-SDR
     rf_enabled = data.get("rf", True)
     verbose_results = bool(data.get("verbose_results", False))
 
@@ -166,135 +163,6 @@ def get_tscm_devices():
     """Get available scanning devices for TSCM sweeps."""
     devices = {"wifi_interfaces": [], "bt_adapters": [], "sdr_devices": []}
 
-    # Detect WiFi interfaces
-    if platform.system() == "Darwin":  # macOS
-        try:
-            result = subprocess.run(
-                ["networksetup", "-listallhardwareports"], capture_output=True, text=True, timeout=5
-            )
-            lines = result.stdout.split("\n")
-            for i, line in enumerate(lines):
-                if "Wi-Fi" in line or "AirPort" in line:
-                    # Get the hardware port name (e.g., "Wi-Fi")
-                    port_name = line.replace("Hardware Port:", "").strip()
-                    for j in range(i + 1, min(i + 3, len(lines))):
-                        if "Device:" in lines[j]:
-                            device = lines[j].split("Device:")[1].strip()
-                            devices["wifi_interfaces"].append(
-                                {
-                                    "name": device,
-                                    "display_name": f"{port_name} ({device})",
-                                    "type": "internal",
-                                    "monitor_capable": False,
-                                }
-                            )
-                            break
-        except (FileNotFoundError, subprocess.TimeoutExpired, subprocess.SubprocessError):
-            pass
-    else:  # Linux
-        try:
-            result = subprocess.run(["iw", "dev"], capture_output=True, text=True, timeout=5)
-            current_iface = None
-            for line in result.stdout.split("\n"):
-                line = line.strip()
-                if line.startswith("Interface"):
-                    current_iface = line.split()[1]
-                elif current_iface and "type" in line:
-                    iface_type = line.split()[-1]
-                    devices["wifi_interfaces"].append(
-                        {
-                            "name": current_iface,
-                            "display_name": f"Wireless ({current_iface}) - {iface_type}",
-                            "type": iface_type,
-                            "monitor_capable": True,
-                        }
-                    )
-                    current_iface = None
-        except (FileNotFoundError, subprocess.TimeoutExpired, subprocess.SubprocessError):
-            # Fall back to iwconfig
-            try:
-                result = subprocess.run(["iwconfig"], capture_output=True, text=True, timeout=5)
-                for line in result.stdout.split("\n"):
-                    if "IEEE 802.11" in line:
-                        iface = line.split()[0]
-                        devices["wifi_interfaces"].append(
-                            {
-                                "name": iface,
-                                "display_name": f"Wireless ({iface})",
-                                "type": "managed",
-                                "monitor_capable": True,
-                            }
-                        )
-            except (FileNotFoundError, subprocess.TimeoutExpired, subprocess.SubprocessError):
-                pass
-
-    # Detect Bluetooth adapters
-    if platform.system() == "Linux":
-        try:
-            result = subprocess.run(["hciconfig"], capture_output=True, text=True, timeout=5)
-            blocks = re.split(r"(?=^hci\d+:)", result.stdout, flags=re.MULTILINE)
-            for _idx, block in enumerate(blocks):
-                if block.strip():
-                    first_line = block.split("\n")[0]
-                    match = re.match(r"(hci\d+):", first_line)
-                    if match:
-                        iface_name = match.group(1)
-                        is_up = "UP RUNNING" in block or "\tUP " in block
-                        devices["bt_adapters"].append(
-                            {
-                                "name": iface_name,
-                                "display_name": f"Bluetooth Adapter ({iface_name})",
-                                "type": "hci",
-                                "status": "up" if is_up else "down",
-                            }
-                        )
-        except (FileNotFoundError, subprocess.TimeoutExpired, subprocess.SubprocessError):
-            # Try bluetoothctl as fallback
-            try:
-                result = subprocess.run(["bluetoothctl", "list"], capture_output=True, text=True, timeout=5)
-                for line in result.stdout.split("\n"):
-                    if "Controller" in line:
-                        # Format: Controller XX:XX:XX:XX:XX:XX Name
-                        parts = line.split()
-                        if len(parts) >= 3:
-                            addr = parts[1]
-                            name = " ".join(parts[2:]) if len(parts) > 2 else "Bluetooth"
-                            devices["bt_adapters"].append(
-                                {
-                                    "name": addr,
-                                    "display_name": f"{name} ({addr[-8:]})",
-                                    "type": "controller",
-                                    "status": "available",
-                                }
-                            )
-            except (FileNotFoundError, subprocess.TimeoutExpired, subprocess.SubprocessError):
-                pass
-    elif platform.system() == "Darwin":
-        # macOS has built-in Bluetooth - get more info via system_profiler
-        try:
-            result = subprocess.run(
-                ["system_profiler", "SPBluetoothDataType"], capture_output=True, text=True, timeout=10
-            )
-            # Extract controller info
-            bt_name = "Built-in Bluetooth"
-            bt_addr = ""
-            for line in result.stdout.split("\n"):
-                if "Address:" in line:
-                    bt_addr = line.split("Address:")[1].strip()
-                    break
-            devices["bt_adapters"].append(
-                {
-                    "name": "default",
-                    "display_name": f"{bt_name}" + (f" ({bt_addr[-8:]})" if bt_addr else ""),
-                    "type": "macos",
-                    "status": "available",
-                }
-            )
-        except (FileNotFoundError, subprocess.TimeoutExpired, subprocess.SubprocessError):
-            devices["bt_adapters"].append(
-                {"name": "default", "display_name": "Built-in Bluetooth", "type": "macos", "status": "available"}
-            )
-
     # Detect SDR devices
     try:
         from utils.sdr import SDRFactory
@@ -332,7 +200,7 @@ def get_tscm_devices():
         warnings.append(
             {
                 "type": "privileges",
-                "message": "Not running as root. WiFi monitor mode and some Bluetooth features require sudo.",
+                "message": "Not running as root. Some systems need sudo for USB SDR access.",
                 "action": "Run with: sudo -E venv/bin/python intercept.py",
             }
         )

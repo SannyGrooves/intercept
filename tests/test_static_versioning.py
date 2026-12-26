@@ -9,7 +9,7 @@ from config import VERSION
 
 def test_url_for_static_carries_version(app):
     with app.test_request_context():
-        assert url_for("static", filename="js/modes/gps.js").endswith(f"?v={VERSION}")
+        assert url_for("static", filename="js/modes/drone.js").endswith(f"?v={VERSION}")
 
 
 def test_pages_version_every_app_asset(client):
@@ -20,5 +20,5 @@ def test_pages_version_every_app_asset(client):
     assert assets, "expected static assets on the main page"
     unversioned = [a for a in assets if f"v={VERSION}" not in a]
     assert not unversioned, unversioned
-    # The lazily loaded mode scripts too (the stale gps.js case)
-    assert f"js/modes/gps.js?v={VERSION}" in html
+    # The lazily loaded mode scripts too
+    assert f"js/modes/drone.js?v={VERSION}" in html

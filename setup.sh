@@ -216,21 +216,19 @@ write_env_var() {
 #   1 = Core SIGINT
 #   2 = Maritime & Radio
 #   4 = Weather & Space
-#   8 = RF Security
 #  15 = Full SIGINT (all)
 
 PROFILE_CORE=1
 PROFILE_MARITIME=2
 PROFILE_WEATHER=4
-PROFILE_SECURITY=8
-PROFILE_FULL=15
+PROFILE_FULL=7
 
 # Tool registry as parallel indexed arrays (Bash 3.2 compatible — no associative arrays)
 # Format: TOOL_KEYS[i] = key, TOOL_ENTRIES[i] = "profile_mask|check_command|description"
 TOOL_KEYS=(
   rtl_sdr multimon_ng rtl_433 dump1090 acarsdec dumpvdl2 ffmpeg gpsd
-  hackrf rtlamr ais_catcher direwolf satdump radiosonde
-  aircrack_ng hcxdumptool hcxtools bluez ubertooth soapysdr rtlsdr_blog
+  rtlamr ais_catcher direwolf satdump radiosonde
+  soapysdr rtlsdr_blog
 )
 TOOL_ENTRIES=(
   "1|rtl_fm|RTL-SDR tools (rtl_fm, rtl_test, rtl_tcp)"
@@ -241,18 +239,12 @@ TOOL_ENTRIES=(
   "1|dumpvdl2|VDL2 aircraft datalink decoder"
   "1|ffmpeg|Audio/video encoder"
   "1|gpsd|GPS daemon"
-  "8|hackrf_transfer|HackRF tools"
   "1|rtlamr|Utility meter decoder (requires Go)"
   "2|AIS-catcher|AIS vessel tracker"
   "2|direwolf|APRS packet radio decoder"
   "4|satdump|Weather satellite decoder (NOAA/Meteor)"
   "4|auto_rx.py|Radiosonde weather balloon decoder"
-  "8|airmon-ng|WiFi security suite"
-  "8|hcxdumptool|PMKID capture tool"
-  "8|hcxpcapngtool|PMKID/pcapng conversion"
-  "8|bluetoothctl|Bluetooth tools (BlueZ)"
-  "8|ubertooth-btle|Ubertooth BLE sniffer"
-  "8|SoapySDRUtil|SoapySDR utility"
+  "1|SoapySDRUtil|SoapySDR utility"
   "1|SKIP|RTL-SDR Blog V4 drivers"
 )
 
@@ -274,8 +266,7 @@ profile_name() {
     1) echo "Core SIGINT" ;;
     2) echo "Maritime & Radio" ;;
     4) echo "Weather & Space" ;;
-    8) echo "RF Security" ;;
-    15) echo "Full SIGINT" ;;
+    7) echo "Full SIGINT" ;;
     *) echo "Custom" ;;
   esac
 }
@@ -351,12 +342,11 @@ show_profile_menu() {
   echo
   echo -e "${BOLD}${CYAN}Install Profiles${NC} ${DIM}(space-separated for multiple, e.g. \"1 3\")${NC}"
   draw_line 50
-  echo -e "  ${BOLD}1)${NC} Core SIGINT     — rtl_sdr, multimon-ng, rtl_433, dump1090, acarsdec, dumpvdl2, ffmpeg, gpsd"
+  echo -e "  ${BOLD}1)${NC} Core SIGINT     — rtl_sdr, multimon-ng, rtl_433, dump1090, acarsdec, dumpvdl2, ffmpeg, gpsd, SoapySDR"
   echo -e "  ${BOLD}2)${NC} Maritime & Radio — AIS-catcher, direwolf"
   echo -e "  ${BOLD}3)${NC} Weather & Space  — SatDump, radiosonde_auto_rx"
-  echo -e "  ${BOLD}4)${NC} RF Security      — aircrack-ng, HackRF, BlueZ, hcxtools, Ubertooth, SoapySDR"
-  echo -e "  ${BOLD}5)${NC} Full SIGINT      — All of the above"
-  echo -e "  ${BOLD}6)${NC} Custom           — Per-tool checklist"
+  echo -e "  ${BOLD}4)${NC} Full SIGINT      — All of the above"
+  echo -e "  ${BOLD}5)${NC} Custom           — Per-tool checklist"
   draw_line 50
   echo -n "Select profiles: "
 }
@@ -370,9 +360,8 @@ selections_to_mask() {
       1) mask=$((mask | PROFILE_CORE)) ;;
       2) mask=$((mask | PROFILE_MARITIME)) ;;
       3) mask=$((mask | PROFILE_WEATHER)) ;;
-      4) mask=$((mask | PROFILE_SECURITY)) ;;
-      5) mask=$PROFILE_FULL ;;
-      6) mask=-1 ;; # custom
+      4) mask=$PROFILE_FULL ;;
+      5) mask=-1 ;; # custom
     esac
   done
   echo $mask
@@ -419,19 +408,6 @@ check_optional() {
   fi
 }
 
-# Required on Linux; these tools don't exist on macOS, where INTERCEPT uses
-# the system's own WiFi and Bluetooth APIs instead
-check_linux_only() {
-  local label="$1"; shift
-  local desc="$1"; shift
-
-  if [[ "$OS" == "macos" ]] && ! have_any "$@"; then
-    info "${label} - ${desc} (Linux only, not needed on macOS)"
-  else
-    check_required "$label" "$desc" "$@"
-  fi
-}
-
 check_tools() {
   info "Checking required tools..."
   missing_required=()
@@ -444,8 +420,6 @@ check_tools() {
   check_required "multimon-ng" "Pager decoder" multimon-ng
   check_required "rtl_433"     "433MHz sensor decoder" rtl_433 rtl433
   check_optional "rtlamr"      "Utility meter decoder (requires Go)" rtlamr
-  check_optional "hackrf_transfer" "HackRF SubGHz transceiver" hackrf_transfer
-  check_optional "hackrf_sweep"    "HackRF spectrum analyzer" hackrf_sweep
   check_required "dump1090"    "ADS-B decoder" dump1090
   check_required "acarsdec"    "ACARS decoder" acarsdec
   check_optional "dumpvdl2"    "VDL2 decoder" dumpvdl2
@@ -463,20 +437,6 @@ check_tools() {
   echo
   info "Audio:"
   check_required "ffmpeg" "Audio encoder/decoder" ffmpeg
-
-  echo
-  info "WiFi:"
-  check_linux_only "airmon-ng"   "Monitor mode helper" airmon-ng
-  check_required "airodump-ng"   "WiFi scanner" airodump-ng
-  check_required "aireplay-ng"   "Injection/deauth" aireplay-ng
-  check_linux_only "hcxdumptool" "PMKID capture" hcxdumptool
-  check_required "hcxpcapngtool" "PMKID/pcapng conversion" hcxpcapngtool
-
-  echo
-  info "Bluetooth:"
-  check_linux_only "bluetoothctl" "Bluetooth controller CLI" bluetoothctl
-  check_linux_only "hcitool"      "Bluetooth scan utility" hcitool
-  check_linux_only "hciconfig"    "Bluetooth adapter config" hciconfig
 
   echo
   info "SoapySDR:"
@@ -614,9 +574,9 @@ install_python_deps() {
   local core_pkgs="flask flask-wtf flask-compress flask-limiter requests Werkzeug pyserial"
   # Heavy compiled packages: install with --only-binary :all: to skip slow
   # source compilation on RPi. Everything else installs without it (note:
-  # transitive deps may still be compiled, e.g. meshcore -> pycryptodome;
+  # transitive deps may still be compiled;
   # failures are tolerated since these features are optional).
-  local binary_only_pkgs="numpy scipy Pillow psycopg2-binary scapy cryptography gevent"
+  local binary_only_pkgs="numpy scipy Pillow psycopg2-binary gevent"
   local pkg pkg_name extra_opts
   while IFS= read -r pkg; do
     pkg="${pkg%"${pkg##*[![:space:]]}"}"  # trim trailing whitespace
@@ -1389,34 +1349,6 @@ install_aiscatcher_from_source_debian() {
   )
 }
 
-# --- Ubertooth (Debian from source) ---
-install_ubertooth_from_source_debian() {
-  info "Building Ubertooth from source..."
-
-  apt_install build-essential git cmake libusb-1.0-0-dev pkg-config libbluetooth-dev
-
-  (
-    tmp_dir="$(mktemp -d)"
-    trap 'rm -rf "$tmp_dir"' EXIT
-
-    info "Cloning Ubertooth..."
-    git clone --depth 1 https://github.com/greatscottgadgets/ubertooth.git "$tmp_dir/ubertooth" >/dev/null 2>&1 \
-      || { warn "Failed to clone Ubertooth"; exit 1; }
-
-    cd "$tmp_dir/ubertooth/host"
-    mkdir -p build && cd build
-
-    info "Compiling Ubertooth..."
-    if cmake .. >/dev/null 2>&1 && make >/dev/null 2>&1; then
-      $SUDO make install >/dev/null 2>&1
-      $SUDO ldconfig
-      ok "Ubertooth installed successfully from source."
-    else
-      warn "Failed to build Ubertooth from source."
-    fi
-  )
-}
-
 # --- RTL-SDR Blog drivers (Debian from source) ---
 install_rtlsdr_blog_drivers_debian() {
   info "Installing RTL-SDR Blog drivers (improved V4 support)..."
@@ -1661,14 +1593,6 @@ install_tool_gpsd() {
   fi
 }
 
-install_tool_hackrf() {
-  if [[ "$OS" == "macos" ]]; then
-    brew_install hackrf
-  else
-    apt_install hackrf || warn "hackrf tools not available"
-  fi
-}
-
 install_tool_rtlamr() {
   if ! cmd_exists rtlamr; then
     echo
@@ -1751,56 +1675,6 @@ install_tool_radiosonde() {
   fi
 }
 
-install_tool_aircrack_ng() {
-  if [[ "$OS" == "macos" ]]; then
-    brew_install aircrack-ng
-  else
-    apt_install aircrack-ng || true
-  fi
-}
-
-install_tool_hcxdumptool() {
-  if [[ "$OS" == "debian" ]]; then
-    apt_install hcxdumptool || true
-  fi
-  # Not available on macOS
-}
-
-install_tool_hcxtools() {
-  if [[ "$OS" == "macos" ]]; then
-    brew_install hcxtools
-  else
-    apt_install hcxtools || true
-  fi
-}
-
-install_tool_bluez() {
-  if [[ "$OS" == "macos" ]]; then
-    warn "macOS note: hcitool/hciconfig are Linux (BlueZ) utilities and often unavailable on macOS."
-    info "TSCM BLE scanning uses bleak library (installed via pip) for manufacturer data detection."
-  else
-    apt_install bluez bluetooth || true
-  fi
-}
-
-install_tool_ubertooth() {
-  if ! cmd_exists ubertooth-btle; then
-    echo
-    info "Ubertooth is used for advanced Bluetooth packet sniffing with Ubertooth One hardware."
-    if ask_yes_no "Do you want to install Ubertooth tools?"; then
-      if [[ "$OS" == "macos" ]]; then
-        brew_install ubertooth || warn "Ubertooth not available via Homebrew"
-      else
-        apt_install libubertooth-dev ubertooth || install_ubertooth_from_source_debian
-      fi
-    else
-      warn "Skipping Ubertooth installation. You can install it later if needed."
-    fi
-  else
-    ok "Ubertooth already installed"
-  fi
-}
-
 install_tool_soapysdr() {
   if [[ "$OS" == "macos" ]]; then
     brew_install soapysdr
@@ -1845,7 +1719,6 @@ install_profiles() {
     info "Installing Python apt packages..."
     $SUDO apt-get install -y python3-flask python3-requests python3-serial >/dev/null 2>&1 || true
     $SUDO apt-get install -y python3-skyfield >/dev/null 2>&1 || true
-    $SUDO apt-get install -y python3-bleak >/dev/null 2>&1 || true
   fi
 
   if [[ "$OS" == "macos" ]]; then
@@ -1868,10 +1741,10 @@ install_profiles() {
   # Install tools in a sensible order
   local ordered_tools=(
     rtl_sdr rtlsdr_blog multimon_ng rtl_433 ffmpeg gpsd
-    dump1090 acarsdec dumpvdl2 rtlamr hackrf
+    dump1090 acarsdec dumpvdl2 rtlamr
     ais_catcher direwolf
     satdump radiosonde
-    aircrack_ng hcxdumptool hcxtools bluez ubertooth soapysdr
+    soapysdr
   )
 
   for key in "${ordered_tools[@]}"; do
@@ -1942,10 +1815,10 @@ install_custom() {
   draw_line 50
 
   local ordered_tools=(
-    rtl_sdr multimon_ng rtl_433 dump1090 acarsdec dumpvdl2 ffmpeg gpsd rtlamr hackrf
+    rtl_sdr multimon_ng rtl_433 dump1090 acarsdec dumpvdl2 ffmpeg gpsd rtlamr
     ais_catcher direwolf
     satdump radiosonde
-    aircrack_ng hcxdumptool hcxtools bluez ubertooth soapysdr
+    soapysdr
   )
 
   local idx=1
@@ -2078,16 +1951,6 @@ do_health_check() {
   else
     warn "rtl_test not available — cannot check SDR devices"
     ((warns++)) || true
-  fi
-
-  if cmd_exists hackrf_info; then
-    if hackrf_info 2>&1 | grep -q "Found HackRF"; then
-      ok "HackRF device detected"
-      ((pass++)) || true
-    else
-      warn "No HackRF device found"
-      ((warns++)) || true
-    fi
   fi
 
   # Port availability
@@ -2635,7 +2498,6 @@ do_update_tools() {
     "SatDump|satdump|install_tool_satdump"
     "radiosonde_auto_rx|auto_rx.py|install_tool_radiosonde"
     "rtlamr|rtlamr|install_rtlamr_from_source"
-    "Ubertooth|ubertooth-btle|install_tool_ubertooth"
   )
 
   local idx=1
@@ -2794,10 +2656,10 @@ do_view_status() {
   draw_line 70
 
   local ordered_tools=(
-    rtl_sdr multimon_ng rtl_433 dump1090 acarsdec dumpvdl2 ffmpeg gpsd rtlamr hackrf
+    rtl_sdr multimon_ng rtl_433 dump1090 acarsdec dumpvdl2 ffmpeg gpsd rtlamr
     ais_catcher direwolf
     satdump radiosonde
-    aircrack_ng hcxdumptool hcxtools bluez ubertooth soapysdr
+    soapysdr
   )
 
   for key in "${ordered_tools[@]}"; do
@@ -3034,7 +2896,7 @@ parse_args() {
         echo "Options:"
         echo "  --non-interactive    Install Full SIGINT profile without prompts"
         echo "  --profile=LIST       Install specific profiles (comma-separated)"
-        echo "                       Profiles: core, maritime, weather, security, full"
+        echo "                       Profiles: core, maritime, weather, full"
         echo "  --health-check       Run system health check and exit"
         echo "  --postgres-setup     Run PostgreSQL database setup and exit"
         echo "  --menu               Force interactive menu (even on first run)"
@@ -3063,7 +2925,6 @@ profiles_to_mask() {
       core)     mask=$((mask | PROFILE_CORE)) ;;
       maritime) mask=$((mask | PROFILE_MARITIME)) ;;
       weather)  mask=$((mask | PROFILE_WEATHER)) ;;
-      security) mask=$((mask | PROFILE_SECURITY)) ;;
       full)     mask=$PROFILE_FULL ;;
       *) warn "Unknown profile: $p" ;;
     esac

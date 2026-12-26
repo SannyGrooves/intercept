@@ -181,97 +181,6 @@ TOOL_DEPENDENCIES = {
             }
         },
     },
-    "wifi": {
-        "name": "WiFi Reconnaissance",
-        "tools": {
-            "airmon-ng": {
-                "required": True,
-                "description": "Monitor mode controller",
-                "install": {
-                    "apt": "sudo apt install aircrack-ng",
-                    "brew": "Not available on macOS",
-                    "manual": "https://aircrack-ng.org",
-                },
-            },
-            "airodump-ng": {
-                "required": True,
-                "description": "WiFi network scanner",
-                "install": {
-                    "apt": "sudo apt install aircrack-ng",
-                    "brew": "Not available on macOS",
-                    "manual": "https://aircrack-ng.org",
-                },
-            },
-            "aireplay-ng": {
-                "required": False,
-                "description": "Deauthentication / packet injection",
-                "install": {
-                    "apt": "sudo apt install aircrack-ng",
-                    "brew": "Not available on macOS",
-                    "manual": "https://aircrack-ng.org",
-                },
-            },
-            "aircrack-ng": {
-                "required": False,
-                "description": "Handshake verification",
-                "install": {
-                    "apt": "sudo apt install aircrack-ng",
-                    "brew": "brew install aircrack-ng",
-                    "manual": "https://aircrack-ng.org",
-                },
-            },
-            "hcxdumptool": {
-                "required": False,
-                "description": "PMKID capture tool",
-                "install": {
-                    "apt": "sudo apt install hcxdumptool",
-                    "brew": "brew install hcxtools",
-                    "manual": "https://github.com/ZerBea/hcxdumptool",
-                },
-            },
-            "hcxpcapngtool": {
-                "required": False,
-                "description": "PMKID hash extractor",
-                "install": {
-                    "apt": "sudo apt install hcxtools",
-                    "brew": "brew install hcxtools",
-                    "manual": "https://github.com/ZerBea/hcxtools",
-                },
-            },
-        },
-    },
-    "bluetooth": {
-        "name": "Bluetooth Scanning",
-        "tools": {
-            "hcitool": {
-                "required": False,
-                "description": "Bluetooth HCI tool (legacy)",
-                "install": {
-                    "apt": "sudo apt install bluez",
-                    "brew": "Not available on macOS (use native)",
-                    "manual": "http://www.bluez.org",
-                },
-            },
-            "bluetoothctl": {
-                "required": True,
-                "description": "Modern Bluetooth controller",
-                "install": {
-                    "apt": "sudo apt install bluez",
-                    "brew": "Not available on macOS (use native)",
-                    "manual": "http://www.bluez.org",
-                },
-            },
-            "hciconfig": {
-                "required": False,
-                "description": "Bluetooth adapter configuration",
-                "install": {
-                    "apt": "sudo apt install bluez",
-                    "brew": "Not available on macOS",
-                    "manual": "http://www.bluez.org",
-                },
-            },
-        },
-    },
     "aircraft": {
         "name": "Aircraft Tracking (ADS-B)",
         "tools": {
@@ -424,38 +333,6 @@ TOOL_DEPENDENCIES = {
             },
         },
     },
-    "subghz": {
-        "name": "SubGHz Transceiver",
-        "tools": {
-            "hackrf_transfer": {
-                "required": True,
-                "description": "HackRF IQ capture and replay",
-                "install": {
-                    "apt": "sudo apt install hackrf",
-                    "brew": "brew install hackrf",
-                    "manual": "https://github.com/greatscottgadgets/hackrf",
-                },
-            },
-            "hackrf_sweep": {
-                "required": False,
-                "description": "HackRF wideband spectrum sweep",
-                "install": {
-                    "apt": "sudo apt install hackrf",
-                    "brew": "brew install hackrf",
-                    "manual": "https://github.com/greatscottgadgets/hackrf",
-                },
-            },
-            "rtl_433": {
-                "required": False,
-                "description": "Protocol decoder for SubGHz signals",
-                "install": {
-                    "apt": "sudo apt install rtl-433",
-                    "brew": "brew install rtl_433",
-                    "manual": "https://github.com/merbanan/rtl_433",
-                },
-            },
-        },
-    },
     "radiosonde": {
         "name": "Radiosonde Tracking",
         "tools": {
@@ -498,24 +375,6 @@ TOOL_DEPENDENCIES = {
                     "apt": "sudo apt install rtl-433",
                     "brew": "brew install rtl_433",
                     "manual": "https://github.com/merbanan/rtl_433",
-                },
-            },
-            "airmon-ng": {
-                "required": False,
-                "description": "WiFi monitor mode for network scanning",
-                "install": {
-                    "apt": "sudo apt install aircrack-ng",
-                    "brew": "Not available on macOS",
-                    "manual": "https://aircrack-ng.org",
-                },
-            },
-            "bluetoothctl": {
-                "required": False,
-                "description": "Bluetooth device scanning",
-                "install": {
-                    "apt": "sudo apt install bluez",
-                    "brew": "Not available on macOS (use native)",
-                    "manual": "http://www.bluez.org",
                 },
             },
         },

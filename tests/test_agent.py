@@ -51,7 +51,7 @@ class TestAgentConfig:
         assert config.push_interval == 5
         assert config.controller_url == ""
         assert "adsb" in config.modes_enabled
-        assert "wifi" in config.modes_enabled
+        assert "wifi" not in config.modes_enabled
         assert config.modes_enabled["adsb"] is True
 
     def test_load_from_file_valid(self):
@@ -74,8 +74,7 @@ push_interval = 10
 [modes]
 pager = false
 adsb = true
-wifi = true
-bluetooth = false
+dsc = false
 """
         with tempfile.NamedTemporaryFile(mode="w", suffix=".cfg", delete=False) as f:
             f.write(config_content)
@@ -96,7 +95,6 @@ bluetooth = false
             assert config.push_interval == 10
             assert config.modes_enabled["pager"] is False
             assert config.modes_enabled["adsb"] is True
-            assert config.modes_enabled["bluetooth"] is False
         finally:
             os.unlink(config_path)
 

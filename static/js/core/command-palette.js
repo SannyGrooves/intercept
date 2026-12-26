@@ -12,16 +12,11 @@ const CommandPalette = (function() {
         { mode: 'pager', label: 'Pager' },
         { mode: 'sensor', label: '433MHz Sensors' },
         { mode: 'rtlamr', label: 'Meters' },
-        { mode: 'subghz', label: 'SubGHz' },
         { mode: 'waterfall', label: 'Spectrum Waterfall' },
-        { mode: 'wifi', label: 'WiFi Scanner' },
-        { mode: 'bluetooth', label: 'Bluetooth Scanner' },
-        { mode: 'bt_locate', label: 'BT Locate' },
         { mode: 'satellite', label: 'Satellite' },
         { mode: 'sstv', label: 'ISS SSTV' },
         { mode: 'weathersat', label: 'Weather Sat' },
         { mode: 'sstv_general', label: 'HF SSTV' },
-        { mode: 'gps', label: 'GPS' },
         { mode: 'websdr', label: 'WebSDR' },
         { mode: 'spaceweather', label: 'Space Weather' },
     ];
@@ -236,44 +231,6 @@ const CommandPalette = (function() {
                         stopActiveLocalScansForNavigation();
                     }
                     window.location.href = '/aprs/dashboard';
-                }
-            },
-            {
-                title: 'View Meshtastic Dashboard',
-                description: 'Open dedicated Meshtastic mesh console page',
-                keyword: 'meshtastic mesh lora dashboard',
-                run: () => {
-                    if (window.InterceptNavPerf && typeof window.InterceptNavPerf.markStart === 'function') {
-                        window.InterceptNavPerf.markStart({
-                            targetPath: '/meshtastic/dashboard',
-                            trigger: 'command-palette',
-                            sourceMode: (typeof currentMode === 'string' && currentMode) ? currentMode : null,
-                            activeScans: (typeof getActiveScanSummary === 'function') ? getActiveScanSummary() : null,
-                        });
-                    }
-                    if (typeof stopActiveLocalScansForNavigation === 'function') {
-                        stopActiveLocalScansForNavigation();
-                    }
-                    window.location.href = '/meshtastic/dashboard';
-                }
-            },
-            {
-                title: 'View Meshcore Dashboard',
-                description: 'Open dedicated Meshcore mesh console page',
-                keyword: 'meshcore mesh lora dashboard',
-                run: () => {
-                    if (window.InterceptNavPerf && typeof window.InterceptNavPerf.markStart === 'function') {
-                        window.InterceptNavPerf.markStart({
-                            targetPath: '/meshcore/dashboard',
-                            trigger: 'command-palette',
-                            sourceMode: (typeof currentMode === 'string' && currentMode) ? currentMode : null,
-                            activeScans: (typeof getActiveScanSummary === 'function') ? getActiveScanSummary() : null,
-                        });
-                    }
-                    if (typeof stopActiveLocalScansForNavigation === 'function') {
-                        stopActiveLocalScansForNavigation();
-                    }
-                    window.location.href = '/meshcore/dashboard';
                 }
             },
             {

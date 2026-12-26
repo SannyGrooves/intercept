@@ -113,9 +113,6 @@ var DroneMode = (function () {
             listEl.prepend(card);
         }
         card.className = 'drone-contact-card ' + contact.risk_level + '-risk';
-        var complianceLabel = contact.compliant
-            ? '<span class="drone-compliance-badge compliant">Remote ID</span>'
-            : '<span class="drone-compliance-badge non-compliant">No Remote ID</span>';
         var vectors = (contact.detection_vectors || []).map(function (v) {
             return '<span class="drone-vector-pill active">' + v + '</span>';
         }).join('');
@@ -124,7 +121,6 @@ var DroneMode = (function () {
         card.innerHTML = [
             '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">',
             '  <span style="font-family:var(--font-mono); font-size:11px; color:var(--accent-cyan);">' + (contact.serial_number || contact.id) + '</span>',
-            '  ' + complianceLabel,
             '</div>',
             '<div class="drone-vector-pills" style="margin-bottom:6px;">' + vectors + '</div>',
             '<div style="font-size:10px; color:var(--text-dim);">Alt: ' + alt + ' &nbsp; Speed: ' + spd + '</div>',
@@ -178,13 +174,10 @@ var DroneMode = (function () {
         fetch('/drone/contacts')
             .then(function (r) { return r.json(); })
             .then(function (contacts) {
-                var nonCompliant = contacts.filter(function (c) { return !c.compliant; }).length;
                 var highRisk = contacts.filter(function (c) { return c.risk_level === 'high'; }).length;
                 var set = function (id, val) { var el = document.getElementById(id); if (el) el.textContent = val; };
                 set('droneContactCount', contacts.length);
-                set('droneNonCompliantCount', nonCompliant);
                 set('droneVsContacts', contacts.length);
-                set('droneVsNonCompliant', nonCompliant);
                 set('droneVsHighRisk', highRisk);
             })
             .catch(function () {});
@@ -201,15 +194,12 @@ var DroneMode = (function () {
     }
 
     function _start() {
-        var ifaceVal = document.getElementById('droneWifiIface')?.value || '';
-        var iface = ifaceVal || null;
         var rtlVal = document.getElementById('droneRtlIndex')?.value;
         var rtlIndex = rtlVal !== '' && rtlVal != null ? parseInt(rtlVal, 10) : 0;
-        var useHackrf = document.getElementById('droneUseHackrf')?.checked ?? true;
         fetch('/drone/start', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ wifi_iface: iface, rtl_sdr_index: rtlIndex, use_hackrf: useHackrf }),
+            body: JSON.stringify({ rtl_sdr_index: rtlIndex }),
         })
         .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
         .then(function (res) {
@@ -256,9 +246,7 @@ var DroneMode = (function () {
 
     function _updateVectorPills(activeVectors) {
         var pillMap = {
-            'REMOTE_ID': 'dronePillRemoteId',
             'RTL433': 'dronePill433',
-            'HACKRF': 'dronePillHackrf',
         };
         Object.keys(pillMap).forEach(function (key) {
             var el = document.getElementById(pillMap[key]);

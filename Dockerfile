@@ -236,21 +236,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libvolk-bin \
     libnng1 \
     libzstd1 \
-    # WiFi tools (aircrack-ng suite)
-    aircrack-ng \
     iw \
     wireless-tools \
-    # Bluetooth tools
-    bluez \
-    bluetooth \
     # GPS support
     gpsd \
     gpsd-clients \
     # APRS
     direwolf \
-    # WiFi Extra
-    hcxdumptool \
-    hcxtools \
     # SDR Hardware & SoapySDR
     soapysdr-tools \
     soapysdr-module-rtlsdr \

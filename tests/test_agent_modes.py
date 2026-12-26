@@ -124,30 +124,6 @@ class TestModeLifecycle:
         result = mode_manager.stop_mode("pager")
         assert result["status"] == "stopped"
 
-    def test_wifi_mode_lifecycle(self, mode_manager, mock_subprocess, mock_tools):
-        """WiFi mode should start and stop cleanly."""
-        mock_popen, mock_proc = mock_subprocess
-
-        # Mock glob for CSV file detection
-        with patch("glob.glob", return_value=[]), patch("tempfile.mkdtemp", return_value="/tmp/test"):
-            result = mode_manager.start_mode("wifi", {"interface": "wlan0", "scan_type": "quick"})
-            # Quick scan returns data directly
-            assert result["status"] in ["started", "error", "success"]
-
-    def test_bluetooth_mode_lifecycle(self, mode_manager, mock_subprocess, mock_tools):
-        """Bluetooth mode should start and stop cleanly."""
-        mock_popen, mock_proc = mock_subprocess
-
-        result = mode_manager.start_mode("bluetooth", {"adapter": "hci0"})
-        assert result["status"] == "started"
-        assert "bluetooth" in mode_manager.running_modes
-
-        # Give thread time to start
-        time.sleep(0.1)
-
-        result = mode_manager.stop_mode("bluetooth")
-        assert result["status"] == "stopped"
-
     def test_satellite_mode_lifecycle(self, mode_manager):
         """Satellite mode should work without SDR."""
         # Patch the predictor loop — the real one downloads TLEs from
@@ -198,20 +174,6 @@ class TestSDRConflictDetection:
 
         # Start pager on device 1 - should work
         result2 = mode_manager.start_mode("pager", {"device": "1"})
-        assert result2["status"] == "started"
-
-        assert len(mode_manager.running_modes) == 2
-
-    def test_non_sdr_modes_no_conflict(self, mode_manager, mock_subprocess, mock_tools):
-        """Non-SDR modes should not conflict with SDR modes."""
-        mock_popen, mock_proc = mock_subprocess
-
-        # Start sensor (SDR)
-        result1 = mode_manager.start_mode("sensor", {"device": "0"})
-        assert result1["status"] == "started"
-
-        # Start bluetooth (non-SDR) - should work
-        result2 = mode_manager.start_mode("bluetooth", {"adapter": "hci0"})
         assert result2["status"] == "started"
 
         assert len(mode_manager.running_modes) == 2
@@ -411,17 +373,6 @@ class TestCleanup:
 
 class TestMultiMode:
     """Test multiple modes running simultaneously."""
-
-    def test_multiple_non_sdr_modes(self, mode_manager, mock_subprocess, mock_tools):
-        """Multiple non-SDR modes should run simultaneously."""
-        mock_popen, mock_proc = mock_subprocess
-
-        result1 = mode_manager.start_mode("bluetooth", {"adapter": "hci0"})
-        result2 = mode_manager.start_mode("tscm", {"wifi": True, "bluetooth": False})
-
-        assert result1["status"] == "started"
-        assert result2["status"] == "started"
-        assert len(mode_manager.running_modes) == 2
 
     def test_stop_all_modes(self, mode_manager, mock_subprocess, mock_tools):
         """All modes should stop cleanly."""

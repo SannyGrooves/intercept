@@ -51,24 +51,6 @@ function initializeModeTimeline(mode) {
                 collapsed: true
             }
         },
-        'bluetooth': {
-            container: 'bluetoothTimelineContainer',
-            config: typeof BluetoothTimelineAdapter !== 'undefined' ? BluetoothTimelineAdapter.getBluetoothConfig() : {
-                title: 'Device Activity',
-                mode: 'bluetooth',
-                visualMode: 'enriched',
-                collapsed: false
-            }
-        },
-        'wifi': {
-            container: 'wifiTimelineContainer',
-            config: typeof WiFiTimelineAdapter !== 'undefined' ? WiFiTimelineAdapter.getWiFiConfig() : {
-                title: 'Network Activity',
-                mode: 'wifi',
-                visualMode: 'enriched',
-                collapsed: false
-            }
-        }
     };
 
     const modeConfig = configs[mode];
@@ -367,16 +349,6 @@ function syncHeaderStats() {
     const headerDeviceTypeCount = document.getElementById('headerDeviceTypeCount');
     if (headerSensorCount) headerSensorCount.textContent = document.getElementById('sensorCount')?.textContent || '0';
     if (headerDeviceTypeCount) headerDeviceTypeCount.textContent = document.getElementById('deviceCount')?.textContent || '0';
-
-    // WiFi stats
-    const headerApCount = document.getElementById('headerApCount');
-    const headerClientCount = document.getElementById('headerClientCount');
-    const headerHandshakeCount = document.getElementById('headerHandshakeCount');
-    const headerDroneCount = document.getElementById('headerDroneCount');
-    if (headerApCount) headerApCount.textContent = document.getElementById('apCount')?.textContent || '0';
-    if (headerClientCount) headerClientCount.textContent = document.getElementById('clientCount')?.textContent || '0';
-    if (headerHandshakeCount) headerHandshakeCount.textContent = document.getElementById('handshakeCount')?.textContent || '0';
-    if (headerDroneCount) headerDroneCount.textContent = document.getElementById('droneCount')?.textContent || '0';
 
     // Satellite stats
     const headerPassCount = document.getElementById('headerPassCount');
@@ -734,8 +706,6 @@ const DASHBOARD_NAV_PATHS = new Set([
     '/satellite/dashboard',
     '/satellite/iss',
     '/aprs/dashboard',
-    '/meshtastic/dashboard',
-    '/meshcore/dashboard',
 ]);
 
 // Shared module destroy map — closes SSE EventSources, timers, etc.
@@ -770,12 +740,6 @@ function getActiveScanSummary() {
             && typeof MorseMode.isActive === 'function'
             && MorseMode.isActive()
         ),
-        wifi: Boolean(
-            ((typeof WiFiMode !== 'undefined' && typeof WiFiMode.isScanning === 'function' && WiFiMode.isScanning()) || isWifiRunning)
-        ),
-        bluetooth: Boolean(
-            ((typeof BluetoothMode !== 'undefined' && typeof BluetoothMode.isScanning === 'function' && BluetoothMode.isScanning()) || isBtRunning)
-        ),
         tscm: Boolean(typeof isTscmRunning !== 'undefined' && isTscmRunning),
     };
 }
@@ -797,24 +761,6 @@ function stopActiveLocalScansForNavigation() {
         Promise.resolve(MorseMode.stop()).catch(() => { });
     }
 
-    const wifiScanActive = (
-        typeof WiFiMode !== 'undefined'
-        && typeof WiFiMode.isScanning === 'function'
-        && WiFiMode.isScanning()
-    ) || isWifiRunning;
-    if (wifiScanActive && typeof stopWifiScan === 'function') {
-        Promise.resolve(stopWifiScan()).catch(() => { });
-    }
-
-    const btScanActive = (
-        typeof BluetoothMode !== 'undefined'
-        && typeof BluetoothMode.isScanning === 'function'
-        && BluetoothMode.isScanning()
-    ) || isBtRunning;
-    if (btScanActive && typeof stopBtScan === 'function') {
-        Promise.resolve(stopBtScan()).catch(() => { });
-    }
-
     if (typeof isTscmRunning !== 'undefined' && isTscmRunning && typeof stopTscmSweep === 'function') {
         Promise.resolve(stopTscmSweep()).catch(() => { });
     }
@@ -831,15 +777,6 @@ function stopActiveLocalScansForNavigation() {
     }
     if (typeof SSTVGeneral !== 'undefined' && typeof SSTVGeneral.stop === 'function') {
         Promise.resolve(SSTVGeneral.stop()).catch(() => { });
-    }
-    if (typeof SubGhz !== 'undefined' && typeof SubGhz.stop === 'function') {
-        Promise.resolve(SubGhz.stop()).catch(() => { });
-    }
-    if (typeof Meshtastic !== 'undefined' && typeof Meshtastic.stop === 'function') {
-        Promise.resolve(Meshtastic.stop()).catch(() => { });
-    }
-    if (typeof GPS !== 'undefined' && typeof GPS.stop === 'function') {
-        Promise.resolve(GPS.stop()).catch(() => { });
     }
 }
 
@@ -1009,26 +946,6 @@ async function switchMode(mode, options = {}) {
         if (morseActive && typeof MorseMode.stop === 'function') {
             stopTasks.push(awaitStopAction('morse', () => MorseMode.stop(), LOCAL_STOP_TIMEOUT_MS));
         }
-        const wifiScanActive = (
-            typeof WiFiMode !== 'undefined'
-            && typeof WiFiMode.isScanning === 'function'
-            && WiFiMode.isScanning()
-        ) || isWifiRunning;
-        const isWifiModeTransition =
-            (currentMode === 'wifi' && mode === 'wifi_locate') ||
-            (currentMode === 'wifi_locate' && mode === 'wifi');
-        if (wifiScanActive && !isWifiModeTransition) {
-            stopTasks.push(awaitStopAction('wifi', () => stopWifiScan(), LOCAL_STOP_TIMEOUT_MS));
-        }
-        const btScanActive = (typeof BluetoothMode !== 'undefined' &&
-            typeof BluetoothMode.isScanning === 'function' &&
-            BluetoothMode.isScanning()) || isBtRunning;
-        const isBtModeTransition =
-            (currentMode === 'bluetooth' && mode === 'bt_locate') ||
-            (currentMode === 'bt_locate' && mode === 'bluetooth');
-        if (btScanActive && !isBtModeTransition && typeof stopBtScan === 'function') {
-            stopTasks.push(awaitStopAction('bluetooth', () => stopBtScan(), LOCAL_STOP_TIMEOUT_MS));
-        }
         if (isTscmRunning) {
             stopTasks.push(awaitStopAction('tscm', () => stopTscmSweep(), LOCAL_STOP_TIMEOUT_MS));
         }
@@ -1099,13 +1016,11 @@ async function switchMode(mode, options = {}) {
     document.getElementById('pagerStats')?.classList.toggle('active', mode === 'pager');
     document.getElementById('sensorStats')?.classList.toggle('active', mode === 'sensor');
     document.getElementById('satelliteStats')?.classList.toggle('active', mode === 'satellite');
-    document.getElementById('wifiStats')?.classList.toggle('active', mode === 'wifi');
 
     // Update header stats groups
     document.getElementById('headerPagerStats')?.classList.toggle('active', mode === 'pager');
     document.getElementById('headerSensorStats')?.classList.toggle('active', mode === 'sensor');
     document.getElementById('headerSatelliteStats')?.classList.toggle('active', mode === 'satellite');
-    document.getElementById('headerWifiStats')?.classList.toggle('active', mode === 'wifi');
 
     // Show/hide dashboard buttons in nav bar
     const satelliteDashboardBtn = document.getElementById('satelliteDashboardBtn');
@@ -1114,19 +1029,13 @@ async function switchMode(mode, options = {}) {
     // Update active mode indicator
     const modeMeta = modeCatalog[mode] || {};
     setActiveModeIndicator(modeMeta.indicator || mode.toUpperCase());
-    const wifiLayoutContainer = document.getElementById('wifiLayoutContainer');
-    const btLayoutContainer = document.getElementById('btLayoutContainer');
     const satelliteVisuals = document.getElementById('satelliteVisuals');
     const tscmVisuals = document.getElementById('tscmVisuals');
     const spyStationsVisuals = document.getElementById('spyStationsVisuals');
     const sstvVisuals = document.getElementById('sstvVisuals');
     const weatherSatVisuals = document.getElementById('weatherSatVisuals');
     const sstvGeneralVisuals = document.getElementById('sstvGeneralVisuals');
-    const gpsVisuals = document.getElementById('gpsVisuals');
     const websdrVisuals = document.getElementById('websdrVisuals');
-    const subghzVisuals = document.getElementById('subghzVisuals');
-    const btLocateVisuals = document.getElementById('btLocateVisuals');
-    const wflVisuals = document.getElementById('wflVisuals');
     const wefaxVisuals = document.getElementById('wefaxVisuals');
     const spaceWeatherVisuals = document.getElementById('spaceWeatherVisuals');
     const waterfallVisuals = document.getElementById('waterfallVisuals');
@@ -1135,8 +1044,6 @@ async function switchMode(mode, options = {}) {
     const systemVisuals = document.getElementById('systemVisuals');
     const identityManagementVisuals = document.getElementById('identityManagementVisuals');
     const droneVisuals = document.getElementById('droneVisuals');
-    if (wifiLayoutContainer) wifiLayoutContainer.classList.toggle('active', mode === 'wifi');
-    if (btLayoutContainer) btLayoutContainer.classList.toggle('active', mode === 'bluetooth');
     if (satelliteVisuals) satelliteVisuals.style.display = mode === 'satellite' ? 'block' : 'none';
     const satFrame = document.getElementById('satelliteDashboardFrame');
     if (satFrame && mode === 'satellite') {
@@ -1165,11 +1072,7 @@ async function switchMode(mode, options = {}) {
     if (sstvVisuals) sstvVisuals.style.display = mode === 'sstv' ? 'flex' : 'none';
     if (weatherSatVisuals) weatherSatVisuals.style.display = mode === 'weathersat' ? 'flex' : 'none';
     if (sstvGeneralVisuals) sstvGeneralVisuals.style.display = mode === 'sstv_general' ? 'flex' : 'none';
-    if (gpsVisuals) gpsVisuals.style.display = mode === 'gps' ? 'flex' : 'none';
     if (websdrVisuals) websdrVisuals.style.display = mode === 'websdr' ? 'flex' : 'none';
-    if (subghzVisuals) subghzVisuals.style.display = mode === 'subghz' ? 'flex' : 'none';
-    if (btLocateVisuals) btLocateVisuals.style.display = mode === 'bt_locate' ? 'flex' : 'none';
-    if (wflVisuals) wflVisuals.style.display = mode === 'wifi_locate' ? 'flex' : 'none';
     if (wefaxVisuals) wefaxVisuals.style.display = mode === 'wefax' ? 'flex' : 'none';
     if (spaceWeatherVisuals) spaceWeatherVisuals.style.display = mode === 'spaceweather' ? 'flex' : 'none';
     if (waterfallVisuals) waterfallVisuals.style.display = mode === 'waterfall' ? 'flex' : 'none';
@@ -1193,14 +1096,6 @@ async function switchMode(mode, options = {}) {
     }
     if (typeof PagerDirectory  !== 'undefined') PagerDirectory.applyViewState(mode);
     if (typeof SensorDashboard !== 'undefined') SensorDashboard.applyViewState(mode);
-
-    // Prevent Leaflet heatmap redraws on hidden BT Locate map containers.
-    if (typeof BtLocate !== 'undefined' && BtLocate.setActiveMode) {
-        BtLocate.setActiveMode(mode === 'bt_locate');
-    }
-    if (typeof WiFiLocate !== 'undefined' && WiFiLocate.setActiveMode) {
-        WiFiLocate.setActiveMode(mode === 'wifi_locate');
-    }
 
     // Show/hide mode-specific timeline containers
     const pagerTimelineContainer = document.getElementById('pagerTimelineContainer');
@@ -1245,14 +1140,14 @@ async function switchMode(mode, options = {}) {
     const reconBtn = document.getElementById('reconBtn');
     const intelBtn = document.querySelector('[onclick="exportDeviceDB()"]');
     const reconPanel = document.getElementById('reconPanel');
-    const hideRecon = ['satellite', 'sstv', 'weathersat', 'sstv_general', 'wefax', 'gps', 'aprs', 'tscm', 'tscmsurvey', 'activity', 'spystations', 'meshtastic', 'meshcore', 'websdr', 'subghz', 'spaceweather', 'waterfall', 'meteor', 'system','identity_management'].includes(mode);
+    const hideRecon = ['satellite', 'sstv', 'weathersat', 'sstv_general', 'wefax', 'aprs', 'tscm', 'tscmsurvey', 'activity', 'spystations', 'websdr', 'spaceweather', 'waterfall', 'meteor', 'system','identity_management'].includes(mode);
     if (reconPanel) reconPanel.style.display = (!hideRecon && reconEnabled) ? 'block' : 'none';
     if (reconBtn) reconBtn.style.display = hideRecon ? 'none' : 'inline-block';
     if (intelBtn) intelBtn.style.display = hideRecon ? 'none' : 'inline-block';
 
     // Show agent selector for modes that support remote agents
     const agentSection = document.getElementById('agentSection');
-    const agentModes = ['pager', 'sensor', 'rtlamr', 'aprs', 'wifi', 'bluetooth', 'aircraft', 'tscm'];
+    const agentModes = ['pager', 'sensor', 'rtlamr', 'aprs', 'aircraft', 'tscm'];
     if (agentSection) agentSection.style.display = agentModes.includes(mode) ? 'block' : 'none';
 
     // Show RTL-SDR device section for modes that use it
@@ -1344,8 +1239,6 @@ async function switchMode(mode, options = {}) {
 
 // Handle window resize for maps (especially important on mobile orientation change)
 window.addEventListener('resize', function () {
-    if (typeof Meshtastic !== 'undefined') Meshtastic.invalidateMap();
-    if (typeof BtLocate !== 'undefined') BtLocate.invalidateMap();
     if (typeof SSTV !== 'undefined' && SSTV.invalidateMap) SSTV.invalidateMap();
 });
 

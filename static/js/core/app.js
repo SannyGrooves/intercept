@@ -127,8 +127,6 @@ function switchMode(mode) {
     document.getElementById('sensorMode').classList.toggle('active', mode === 'sensor');
     document.getElementById('aircraftMode')?.classList.toggle('active', mode === 'aircraft');
     document.getElementById('satelliteMode').classList.toggle('active', mode === 'satellite');
-    document.getElementById('wifiMode').classList.toggle('active', mode === 'wifi');
-    document.getElementById('bluetoothMode').classList.toggle('active', mode === 'bluetooth');
     document.getElementById('aprsMode')?.classList.toggle('active', mode === 'aprs');
     document.getElementById('tscmMode')?.classList.toggle('active', mode === 'tscm');
     document.getElementById('rtlamrMode')?.classList.toggle('active', mode === 'rtlamr');

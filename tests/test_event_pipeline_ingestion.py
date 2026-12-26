@@ -75,8 +75,6 @@ class TestModeQueues:
             "pager",
             "sensor",
             "rtlamr",
-            "wifi",
-            "bluetooth",
             "acars",
             "vdl2",
             "aprs",
@@ -112,27 +110,6 @@ class TestDirectIngestion:
         event_pipeline.drain()
         assert _mine(processed, "adsb") == [("adsb", update, "aircraft")]
 
-    def test_bluetooth_scanner_event_uses_the_stream_name_and_shape(self, processed):
-        from utils.bluetooth.scanner import BluetoothScanner
-
-        scanner = BluetoothScanner.__new__(BluetoothScanner)
-        scanner._event_queue = queue.Queue(maxsize=10)
-        device = {"address": "AA:BB:CC:DD:EE:01", "marker": "bt"}
-        scanner._queue_event({"type": "device", "device": device})
-        event_pipeline.drain()
-        assert _mine(processed, "bt") == [("bluetooth", device, "device_update")]
-
-    def test_wifi_scanner_event_is_processed_with_no_browser_open(self, processed):
-        from utils.wifi.scanner import UnifiedWiFiScanner
-
-        scanner = UnifiedWiFiScanner.__new__(UnifiedWiFiScanner)
-        scanner._event_queue = queue.Queue(maxsize=10)
-        event = {"type": "network_update", "bssid": "AA:BB:CC:DD:EE:FF", "marker": "wifi"}
-        scanner._queue_event(event)
-        event_pipeline.drain()
-        assert _mine(processed, "wifi") == [("wifi", event, "network_update")]
-
-
 def test_a_backed_up_pipeline_drops_rather_than_blocking_the_decoder(monkeypatch):
     monkeypatch.setattr(event_pipeline, "_pending", queue.Queue(maxsize=1))
     monkeypatch.setattr(event_pipeline, "_ensure_worker", lambda: None)  # nothing drains it
@@ -142,30 +119,3 @@ def test_a_backed_up_pipeline_drops_rather_than_blocking_the_decoder(monkeypatch
         event_pipeline.submit("adsb", {"type": "aircraft", "icao": f"{i:06X}"})
     assert time.monotonic() - started < 0.5
     assert event_pipeline._dropped == 2
-
-
-def test_every_wifi_v2_tab_receives_every_event():
-    """Each tab read the scanner's queue directly, so open tabs competed for
-    events: with two open, each saw about half the network updates."""
-    from utils.wifi.scanner import UnifiedWiFiScanner
-
-    scanner = UnifiedWiFiScanner.__new__(UnifiedWiFiScanner)
-    scanner._event_queue = queue.Queue(maxsize=10)
-    tabs = [scanner.get_event_stream() for _ in range(2)]
-    try:
-        for tab in tabs:
-            assert next(tab) == {"type": "keepalive"}  # subscribed, nothing queued yet
-        event = {"type": "network_update", "bssid": "AA:BB:CC:DD:EE:FF"}
-        scanner._event_queue.put(event)
-
-        def next_event(tab):
-            for _ in range(4):  # a starved tab yields keepalives for ever; give up after a few seconds
-                item = next(tab)
-                if item.get("type") != "keepalive":
-                    return item
-            return None
-
-        assert [next_event(tab) for tab in tabs] == [event, event]
-    finally:
-        for tab in tabs:
-            tab.close()

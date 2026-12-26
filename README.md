@@ -26,36 +26,43 @@ Support the developer of this open-source project
 
 ---
 
-## Features
+## Supported modes (RTL2832U / RTL-SDR)
 
-- **Pager Decoding** - POCSAG/FLEX via rtl_fm + multimon-ng
-- **433MHz Sensors** - Weather stations, TPMS, IoT devices via rtl_433
-- **Sub-GHz Analyzer** - RF capture and protocol decoding for 300-928 MHz ISM bands via HackRF
-- **Aircraft Tracking** - ADS-B via dump1090 with real-time map and radar
-- **Vessel Tracking** - AIS ship tracking with VHF DSC distress monitoring
-- **ACARS Messaging** - Aircraft datalink messages via acarsdec
-- **VDL2** - VHF Data Link Mode 2 aircraft datalink decoding via dumpvdl2
-- **Listening Post** - Wideband frequency scanner with real-time audio monitoring
-- **Weather Satellites** - NOAA APT and Meteor LRPT image decoding via SatDump with auto-scheduler
-- **WebSDR** - Remote HF/shortwave listening via KiwiSDR network
-- **ISS SSTV** - Slow-scan TV image reception from the International Space Station
-- **HF SSTV** - Terrestrial SSTV on shortwave frequencies (80m-10m, VHF, UHF)
-- **APRS** - Amateur packet radio position reports and telemetry via direwolf
-- **Satellite Tracking** - Pass prediction with polar plot and ground track map
-- **Utility Meters** - Electric, gas, and water meter reading via rtlamr
-- **ADS-B History** - Persistent aircraft history with reporting dashboard (Postgres optional)
-- **WiFi Scanning** - Monitor mode reconnaissance via aircrack-ng
-- **Bluetooth Scanning** - Device discovery and tracker detection (with Ubertooth support)
-- **BT Locate** - SAR Bluetooth device location with GPS-tagged signal trail mapping and proximity alerts
-- **WiFi Locate** - Locate WiFi access points by BSSID with real-time signal meter, distance estimation, and proximity audio
-- **GPS** - Real-time GPS position tracking with live map, speed, altitude, and satellite info
-- **TSCM** - Counter-surveillance with RF baseline comparison and threat detection
-- **Meshtastic** - LoRa mesh network integration
-- **Space Weather** - Real-time solar and geomagnetic data from NOAA SWPC, NASA SDO, and HamQSL (no SDR required)
-- **Spy Stations** - Number stations and diplomatic HF network database
-- **Remote Agents** - Distributed SIGINT with remote sensor nodes
-- **Offline Mode** - Bundled assets for air-gapped/field deployments
-- **Drone Intelligence** - Multi-vector UAV detection via ASTM F3411 Remote ID (WiFi/BLE), RTL-SDR 433/868 MHz RF, and HackRF 2.4/5.8 GHz scanning with live contact map and risk scoring
+This fork of [smittix/intercept](https://github.com/smittix/intercept) keeps only what works with an RTL-SDR dongle, plus features that need no radio at all.
+
+### With an RTL-SDR
+
+| Mode | What it decodes | Note |
+|------|-----------------|------|
+| Pager | POCSAG/FLEX via rtl_fm + multimon-ng | In the Netherlands, P2000 is on 169.650 MHz |
+| 433MHz | Weather stations, tyre sensors, doorbells via rtl_433 | |
+| Aircraft | ADS-B via dump1090, with map and optional history | |
+| Vessels | AIS and VHF DSC via AIS-catcher | |
+| ACARS | Aircraft messages via acarsdec | |
+| VDL2 | Aircraft data link via dumpvdl2 | |
+| Waterfall / Listening Post | Scanner with audio and signal ID | |
+| APRS | Amateur packet radio via direwolf | 144.800 MHz in Europe |
+| Morse, OOK | CW and generic on-off keying | |
+| Radiosonde | Weather balloons via radiosonde_auto_rx | |
+| ISS SSTV | Images from the space station | Needs a suitable antenna |
+| HF SSTV, WeFax | Shortwave images and weather fax | Below 24 MHz needs an upconverter or direct sampling |
+| Weather Satellites | Meteor LRPT via SatDump | The NOAA APT satellites were retired in 2025 |
+| Meteor Scatter | Radio meteor detection | |
+| Utility Meters | rtlamr | North American meter protocols only |
+| TSCM | RF sweep and baseline comparison | No WiFi or Bluetooth scanning; up to about 1.7 GHz |
+| Drone Intelligence | 433/868 MHz control links | No Remote ID or 2.4/5.8 GHz |
+
+### No radio needed
+
+Satellite pass prediction, Space Weather, Spy Stations, WebSDR (remote KiwiSDR receivers), activity feed, remote agents and offline mode.
+
+### Removed from this fork
+
+WiFi scanning and locate, Bluetooth scanning and locate, Sub-GHz (HackRF), the GPS receiver view, Meshtastic and Meshcore. Optional location from `gpsd` still works for the maps.
+
+## Companion app
+
+[sdr-radio-dashboard](https://github.com/SannyGrooves/sdr-radio-dashboard) is a separate RTL-SDR receiver console in the style of the Icom IC-R8600. It runs in Chrome or Edge over WebUSB (Dutch interface). It is not part of intercept; stop any intercept mode using the dongle before you connect it.
 
 ---
 
@@ -64,7 +71,7 @@ Support the developer of this open-source project
 ### Quick Start
 
 ```bash
-git clone https://github.com/smittix/intercept.git
+git clone https://github.com/SannyGrooves/intercept.git
 cd intercept
 ./setup.sh          # Interactive menu (first run launches setup wizard)
 sudo ./start.sh
@@ -95,14 +102,19 @@ Choose what to install during the wizard or via menu option 1:
 
 | # | Profile | Tools |
 |---|---------|-------|
-| 1 | Core SIGINT | rtl_sdr, multimon-ng, rtl_433, dump1090, acarsdec, dumpvdl2, ffmpeg, gpsd |
+| 1 | Core SIGINT | rtl_sdr, multimon-ng, rtl_433, dump1090, acarsdec, dumpvdl2, ffmpeg, gpsd, SoapySDR |
 | 2 | Maritime & Radio | AIS-catcher, direwolf |
 | 3 | Weather & Space | SatDump, radiosonde_auto_rx |
-| 4 | RF Security | aircrack-ng, HackRF, BlueZ, hcxtools, Ubertooth, SoapySDR |
-| 5 | Full SIGINT | All of the above |
-| 6 | Custom | Per-tool checklist |
+| 4 | Full SIGINT | All of the above |
+| 5 | Custom | Per-tool checklist |
 
-Multiple profiles can be combined (e.g. enter `1 3` for Core + Weather).
+For every supported mode, install the full profile. `core` alone leaves out AIS-catcher, direwolf, SatDump and radiosonde_auto_rx, which the health check then reports as missing:
+
+```bash
+./setup.sh --profile=full
+```
+
+On macOS this builds AIS-catcher and radiosonde_auto_rx from source and asks for your password to install them.
 
 ### CLI Flags
 
@@ -117,7 +129,7 @@ Multiple profiles can be combined (e.g. enter `1 3` for Core + Weather).
 ### Docker
 
 ```bash
-git clone https://github.com/smittix/intercept.git
+git clone https://github.com/SannyGrooves/intercept.git
 cd intercept
 docker compose --profile basic up -d --build
 ```
@@ -203,22 +215,7 @@ To choose your own up front, set `INTERCEPT_ADMIN_PASSWORD` before first start. 
 
 ## Hardware Requirements
 
-| Hardware | Purpose | Price |
-|----------|---------|-------|
-| **RTL-SDR** | Required for all SDR features | ~$25-35 |
-| **WiFi adapter** | Must support promiscuous (monitor) mode | ~$20-40 |
-| **Bluetooth adapter** | Device scanning (usually built-in) | - |
-| **GPS** | Any Linux supported GPS Unit | ~10 |
-
-Most features work with a basic RTL-SDR dongle (RTL2832U + R820T2).
-
-| :exclamation:  Not using an RTL-SDR Device?   |
-|-----------------------------------------------
-|Intercept supports any device that SoapySDR supports. You must however have the correct module for your device installed! For example if you have an SDRPlay device you'd need to install soapysdr-module-sdrplay.
-
-| :exclamation:  GPS Usage   |
-|-----------------------------------------------
-|gpsd is needed for real time location. Intercept automatically checks to see if you're running gpsd in the background when any maps are rendered.
+An RTL-SDR dongle (RTL2832U with an R820T2 or R828D tuner) and an antenna suited to the band you receive. `gpsd` is optional, for live location on the maps.
 
 ---
 
@@ -273,7 +270,6 @@ Created by **smittix** - [GitHub](https://github.com/smittix)
 [direwolf](https://github.com/wb2osz/direwolf) |
 [rtlamr](https://github.com/bemasher/rtlamr) |
 [dumpvdl2](https://github.com/szpajder/dumpvdl2) |
-[aircrack-ng](https://www.aircrack-ng.org/) |
 [Leaflet.js](https://leafletjs.com/) |
 [SatDump](https://github.com/SatDump/SatDump) |
 [Celestrak](https://celestrak.org/) |

@@ -3,26 +3,14 @@
     <div class="section">
         <h3>Drone Intelligence</h3>
         <p class="info-text" style="margin-bottom: 12px;">
-            Multi-vector UAV detection: Remote ID (WiFi/BLE), 433/868&nbsp;MHz control links, 2.4/5.8&nbsp;GHz wideband.
+            Detects 433/868&nbsp;MHz drone control links with an RTL-SDR.
         </p>
     </div>
 
     <div class="section">
         <h3>Detection Vectors</h3>
         <div id="droneVectorStatus" class="drone-vector-pills">
-            <span class="drone-vector-pill" id="dronePillRemoteId">Remote ID</span>
             <span class="drone-vector-pill" id="dronePill433">433 MHz</span>
-            <span class="drone-vector-pill" id="dronePillHackrf">2.4 / 5.8 GHz</span>
-        </div>
-    </div>
-
-    <div class="section">
-        <h3>WiFi Interface</h3>
-        <div class="form-group">
-            <label>Interface (monitor mode)</label>
-            <select id="droneWifiIface">
-                <option value="">Loading interfaces…</option>
-            </select>
         </div>
     </div>
 
@@ -33,12 +21,6 @@
             <select id="droneRtlIndex">
                 <option value="">Loading devices…</option>
             </select>
-        </div>
-        <div class="form-group">
-            <label class="inline-checkbox">
-                <input type="checkbox" id="droneUseHackrf" checked>
-                Use HackRF (2.4 / 5.8 GHz)
-            </label>
         </div>
     </div>
 
@@ -58,8 +40,6 @@
         </p>
         <p class="info-text">
             Contacts: <span id="droneContactCount">0</span>
-            &nbsp;|&nbsp;
-            Non-compliant: <span id="droneNonCompliantCount" style="color:var(--accent-red);">0</span>
         </p>
     </div>
 </div>

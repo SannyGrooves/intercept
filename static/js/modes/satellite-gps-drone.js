@@ -1004,21 +1004,6 @@ async function refreshDroneDevices() {
         const data = await resp.json();
         const devs = data.devices || {};
 
-        const wifiSel = document.getElementById('droneWifiIface');
-        if (wifiSel) {
-            wifiSel.innerHTML = '';
-            if (devs.wifi_interfaces && devs.wifi_interfaces.length > 0) {
-                devs.wifi_interfaces.forEach(iface => {
-                    const opt = document.createElement('option');
-                    opt.value = iface.name;
-                    opt.textContent = iface.display_name || iface.name;
-                    wifiSel.appendChild(opt);
-                });
-            } else {
-                wifiSel.innerHTML = '<option value="">No WiFi interfaces found</option>';
-            }
-        }
-
         const sdrSel = document.getElementById('droneRtlIndex');
         if (sdrSel) {
             sdrSel.innerHTML = '';
@@ -1033,19 +1018,7 @@ async function refreshDroneDevices() {
                 sdrSel.innerHTML = '<option value="">No SDR devices found</option>';
             }
         }
-
-        const warnEl = document.getElementById('droneDeviceWarnings');
-        if (warnEl) {
-            if (!data.running_as_root) {
-                warnEl.textContent = 'Not running as root — WiFi monitor mode may be unavailable.';
-                warnEl.style.display = 'block';
-            } else {
-                warnEl.style.display = 'none';
-            }
-        }
     } catch (e) {
-        const wifiSel = document.getElementById('droneWifiIface');
-        if (wifiSel) wifiSel.innerHTML = '<option value="">Failed to load interfaces</option>';
         const sdrSel = document.getElementById('droneRtlIndex');
         if (sdrSel) sdrSel.innerHTML = '<option value="">Failed to load devices</option>';
     }

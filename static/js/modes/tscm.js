@@ -68,50 +68,6 @@ async function refreshTscmDevices() {
             devices = data.devices || {};
         }
 
-        // Populate WiFi interfaces
-        const wifiSelect = document.getElementById('tscmWifiInterface');
-        wifiSelect.innerHTML = '<option value="">Select WiFi interface...</option>';
-        if (devices.wifi_interfaces && devices.wifi_interfaces.length > 0) {
-            devices.wifi_interfaces.forEach(iface => {
-                const opt = document.createElement('option');
-                opt.value = iface.name;
-                opt.textContent = iface.display_name || iface.name;
-                wifiSelect.appendChild(opt);
-            });
-            // Auto-select first interface
-            if (devices.wifi_interfaces.length > 0) {
-                wifiSelect.value = devices.wifi_interfaces[0].name;
-            }
-        } else {
-            if (isAgentResponse) {
-                wifiSelect.innerHTML = '<option value="">Agent manages WiFi</option>';
-            } else {
-                wifiSelect.innerHTML = '<option value="">No WiFi interfaces found</option>';
-            }
-        }
-
-        // Populate Bluetooth adapters
-        const btSelect = document.getElementById('tscmBtInterface');
-        btSelect.innerHTML = '<option value="">Select Bluetooth adapter...</option>';
-        if (devices.bt_adapters && devices.bt_adapters.length > 0) {
-            devices.bt_adapters.forEach(adapter => {
-                const opt = document.createElement('option');
-                opt.value = adapter.name;
-                opt.textContent = adapter.display_name || adapter.name;
-                btSelect.appendChild(opt);
-            });
-            // Auto-select first adapter
-            if (devices.bt_adapters.length > 0) {
-                btSelect.value = devices.bt_adapters[0].name;
-            }
-        } else {
-            if (isAgentResponse) {
-                btSelect.innerHTML = '<option value="">Agent manages Bluetooth</option>';
-            } else {
-                btSelect.innerHTML = '<option value="">No Bluetooth adapters found</option>';
-            }
-        }
-
         // Populate SDR devices
         const sdrSelect = document.getElementById('tscmSdrDevice');
         sdrSelect.innerHTML = '<option value="">Select SDR device...</option>';
@@ -184,11 +140,11 @@ async function startTscmSweep() {
         step: 0.1,
         name: `Custom ${document.getElementById('tscmCustomStartMhz').value}–${document.getElementById('tscmCustomEndMhz').value} MHz`
     }] : null;
-    const wifiEnabled = document.getElementById('tscmWifiEnabled').checked;
-    const btEnabled = document.getElementById('tscmBtEnabled').checked;
+    const wifiEnabled = false;  // no WiFi or Bluetooth scanning on an RTL-SDR
+    const btEnabled = false;
     const rfEnabled = document.getElementById('tscmRfEnabled').checked;
-    const wifiInterface = document.getElementById('tscmWifiInterface').value;
-    const btInterface = document.getElementById('tscmBtInterface').value;
+    const wifiInterface = '';
+    const btInterface = '';
     const sdrDevice = document.getElementById('tscmSdrDevice').value;
     const verboseResults = document.getElementById('tscmVerboseResults').checked;
 
@@ -1385,18 +1341,10 @@ function updateTscmFilterStatus() {
 
 function updateTscmPanelVisibility() {
     const protocol = tscmFilters.protocol;
-    const showWifi = protocol === 'all' || protocol === 'wifi';
-    const showBt = protocol === 'all' || protocol === 'bluetooth';
     const showRf = protocol === 'all' || protocol === 'rf';
 
-    const wifiPanel = document.getElementById('tscmWifiPanel');
-    const wifiClientPanel = document.getElementById('tscmWifiClientPanel');
-    const btPanel = document.getElementById('tscmBtPanel');
     const rfPanel = document.getElementById('tscmRfPanel');
 
-    if (wifiPanel) wifiPanel.style.display = showWifi ? '' : 'none';
-    if (wifiClientPanel) wifiClientPanel.style.display = showWifi ? '' : 'none';
-    if (btPanel) btPanel.style.display = showBt ? '' : 'none';
     if (rfPanel) rfPanel.style.display = showRf ? '' : 'none';
 }
 
@@ -4435,18 +4383,12 @@ async function updateTscmCapabilitiesBar(wifiInterface = '', btInterface = '') {
             const bar = document.getElementById('tscmCapabilitiesBar');
 
             if (bar) {
-                const wifiAvailable = caps.wifi && caps.wifi.mode && caps.wifi.mode !== 'unavailable';
-                const btAvailable = caps.bluetooth && caps.bluetooth.mode && caps.bluetooth.mode !== 'unavailable';
                 const rfAvailable = caps.rf && caps.rf.available;
                 const isRoot = caps.system && caps.system.is_root;
 
                 const normalizeMode = (mode) => mode ? mode.replace(/_/g, ' ').toUpperCase() : 'ON';
 
-                document.getElementById('capWifiStatus').textContent = wifiAvailable ? normalizeMode(caps.wifi.mode) : 'OFF';
-                document.getElementById('capWifi').classList.toggle('active', wifiAvailable);
 
-                document.getElementById('capBtStatus').textContent = btAvailable ? normalizeMode(caps.bluetooth.mode) : 'OFF';
-                document.getElementById('capBt').classList.toggle('active', btAvailable);
 
                 document.getElementById('capRfStatus').textContent = rfAvailable ? 'ON' : 'OFF';
                 document.getElementById('capRf').classList.toggle('active', rfAvailable);

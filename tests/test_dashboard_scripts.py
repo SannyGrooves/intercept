@@ -31,10 +31,3 @@ REQUIRED = {
         "MapUtils": "js/map-utils.js",
     },
 }
-
-
-def test_mesh_dashboards_load_required_scripts():
-    for template, needs in REQUIRED.items():
-        html = (TEMPLATES / template).read_text(encoding="utf-8")
-        for global_name, script in needs.items():
-            assert script in html, f"{template} must load {script} (provides {global_name})"

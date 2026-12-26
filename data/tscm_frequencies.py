@@ -75,8 +75,8 @@ SWEEP_PRESETS = {
             {"start": 433.0, "end": 435.0, "step": 0.025, "name": "433 MHz ISM"},
             {"start": 868.0, "end": 870.0, "step": 0.025, "name": "868 MHz ISM"},
         ],
-        "wifi": True,
-        "bluetooth": True,
+        "wifi": False,
+        "bluetooth": False,
         "rf": True,
     },
     "standard": {
@@ -90,8 +90,8 @@ SWEEP_PRESETS = {
             {"start": 380.0, "end": 450.0, "step": 0.025, "name": "UHF Low"},
             {"start": 868.0, "end": 930.0, "step": 0.05, "name": "ISM 868/915"},
         ],
-        "wifi": True,
-        "bluetooth": True,
+        "wifi": False,
+        "bluetooth": False,
         "rf": True,
     },
     "full": {
@@ -101,8 +101,8 @@ SWEEP_PRESETS = {
         "ranges": [
             {"start": 24.0, "end": 1700.0, "step": 0.1, "name": "Full Spectrum"},
         ],
-        "wifi": True,
-        "bluetooth": True,
+        "wifi": False,
+        "bluetooth": False,
         "rf": True,
     },
     "wireless_cameras": {
@@ -113,7 +113,7 @@ SWEEP_PRESETS = {
             {"start": 900.0, "end": 930.0, "step": 0.1, "name": "900 MHz Video"},
             {"start": 1200.0, "end": 1300.0, "step": 0.5, "name": "1.2 GHz Video"},
         ],
-        "wifi": True,  # WiFi cameras
+        "wifi": False,
         "bluetooth": False,
         "rf": True,
     },
@@ -129,7 +129,7 @@ SWEEP_PRESETS = {
             {"start": 450.0, "end": 470.0, "step": 0.0125, "name": "UHF"},
         ],
         "wifi": False,
-        "bluetooth": True,  # BLE bugs
+        "bluetooth": False,
         "rf": True,
     },
     "gps_trackers": {
@@ -138,29 +138,10 @@ SWEEP_PRESETS = {
         "duration_seconds": 180,
         "ranges": [
             {"start": 824.0, "end": 894.0, "step": 0.1, "name": "Cellular 850"},
-            {"start": 1850.0, "end": 1990.0, "step": 0.1, "name": "PCS Band"},
         ],
         "wifi": False,
-        "bluetooth": True,  # BLE trackers
-        "rf": True,
-    },
-    "bluetooth_only": {
-        "name": "Bluetooth/BLE Trackers",
-        "description": "Focus on BLE tracking devices (AirTag, Tile, etc.)",
-        "duration_seconds": 60,
-        "ranges": [],
-        "wifi": False,
-        "bluetooth": True,
-        "rf": False,
-    },
-    "wifi_only": {
-        "name": "WiFi Devices",
-        "description": "Scan for hidden WiFi cameras and access points",
-        "duration_seconds": 60,
-        "ranges": [],
-        "wifi": True,
         "bluetooth": False,
-        "rf": False,
+        "rf": True,
     },
 }
 

@@ -160,8 +160,6 @@ class AgentConfig:
             "ais": True,
             "acars": True,
             "aprs": True,
-            "wifi": True,
-            "bluetooth": True,
             "dsc": True,
             "rtlamr": True,
             "tscm": True,
@@ -672,11 +670,6 @@ class ModeManager:
             if mode == "adsb":
                 self._prune_stale_aircraft()
                 info["aircraft_count"] = len(self.adsb_aircraft)
-            elif mode == "wifi":
-                info["network_count"] = len(self.wifi_networks)
-                info["client_count"] = len(self.wifi_clients)
-            elif mode == "bluetooth":
-                info["device_count"] = len(self.bluetooth_devices)
             elif mode == "sensor":
                 info["reading_count"] = len(self.data_snapshots.get(mode, []))
             elif mode == "ais":
@@ -714,13 +707,6 @@ class ModeManager:
         if mode == "adsb":
             self._prune_stale_aircraft()
             data["data"] = list(self.adsb_aircraft.values())
-        elif mode == "wifi":
-            data["data"] = {
-                "networks": list(self.wifi_networks.values()),
-                "clients": list(self.wifi_clients.values()),
-            }
-        elif mode == "bluetooth":
-            data["data"] = list(self.bluetooth_devices.values())
         elif mode == "ais":
             data["data"] = list(getattr(self, "ais_vessels", {}).values())
         elif mode == "aprs":
@@ -764,144 +750,6 @@ class ModeManager:
     # WiFi Monitor Mode
     # =========================================================================
 
-    def toggle_monitor_mode(self, params: dict) -> dict:
-        """Enable or disable monitor mode on a WiFi interface."""
-        import re
-
-        action = params.get("action", "start")
-        interface = params.get("interface", "")
-        kill_processes = params.get("kill_processes", False)
-
-        # Validate interface name (alphanumeric, underscore, dash only)
-        if not interface or not re.match(r"^[a-zA-Z][a-zA-Z0-9_-]*$", interface):
-            return {"status": "error", "message": "Invalid interface name"}
-
-        airmon_path = self._get_tool_path("airmon-ng")
-        iw_path = self._get_tool_path("iw")
-
-        if action == "start":
-            if airmon_path:
-                try:
-                    # Get interfaces before
-                    def get_wireless_interfaces():
-                        interfaces = set()
-                        try:
-                            for iface in os.listdir("/sys/class/net"):
-                                if os.path.exists(f"/sys/class/net/{iface}/wireless") or "mon" in iface:
-                                    interfaces.add(iface)
-                        except OSError:
-                            pass
-                        return interfaces
-
-                    interfaces_before = get_wireless_interfaces()
-
-                    # Kill interfering processes if requested
-                    if kill_processes:
-                        subprocess.run([airmon_path, "check", "kill"], capture_output=True, timeout=10)
-
-                    # Start monitor mode
-                    result = subprocess.run(
-                        [airmon_path, "start", interface], capture_output=True, text=True, timeout=15
-                    )
-                    output = result.stdout + result.stderr
-
-                    time.sleep(1)
-                    interfaces_after = get_wireless_interfaces()
-
-                    # Find the new monitor interface
-                    new_interfaces = interfaces_after - interfaces_before
-                    monitor_iface = None
-
-                    if new_interfaces:
-                        for iface in new_interfaces:
-                            if "mon" in iface:
-                                monitor_iface = iface
-                                break
-                        if not monitor_iface:
-                            monitor_iface = list(new_interfaces)[0]
-
-                    # Try to parse from airmon-ng output
-                    if not monitor_iface:
-                        patterns = [
-                            r"\b([a-zA-Z][a-zA-Z0-9_-]*mon)\b",
-                            r"\[phy\d+\]([a-zA-Z][a-zA-Z0-9_-]*mon)",
-                            r"enabled.*?\[phy\d+\]([a-zA-Z][a-zA-Z0-9_-]*)",
-                        ]
-                        for pattern in patterns:
-                            match = re.search(pattern, output, re.IGNORECASE)
-                            if match:
-                                candidate = match.group(1)
-                                if candidate and not candidate[0].isdigit():
-                                    monitor_iface = candidate
-                                    break
-
-                    # Fallback: check if original interface is in monitor mode
-                    if not monitor_iface:
-                        try:
-                            result = subprocess.run(["iwconfig", interface], capture_output=True, text=True, timeout=5)
-                            if "Mode:Monitor" in result.stdout:
-                                monitor_iface = interface
-                        except (subprocess.SubprocessError, OSError):
-                            pass
-
-                    # Last resort: try common naming
-                    if not monitor_iface:
-                        potential = interface + "mon"
-                        if os.path.exists(f"/sys/class/net/{potential}"):
-                            monitor_iface = potential
-
-                    if not monitor_iface or not os.path.exists(f"/sys/class/net/{monitor_iface}"):
-                        all_wireless = list(get_wireless_interfaces())
-                        return {
-                            "status": "error",
-                            "message": f"Monitor interface not created. airmon-ng output: {output[:500]}. Available interfaces: {all_wireless}",
-                        }
-
-                    self.wifi_monitor_interface = monitor_iface
-                    self._capabilities = None  # Invalidate cache so interfaces refresh
-                    logger.info(f"Monitor mode enabled on {monitor_iface}")
-                    return {"status": "success", "monitor_interface": monitor_iface}
-
-                except Exception as e:
-                    logger.error(f"Error enabling monitor mode: {e}")
-                    return _error_result(e)
-
-            elif iw_path:
-                try:
-                    subprocess.run(["ip", "link", "set", interface, "down"], capture_output=True)
-                    subprocess.run([iw_path, interface, "set", "monitor", "control"], capture_output=True)
-                    subprocess.run(["ip", "link", "set", interface, "up"], capture_output=True)
-                    self.wifi_monitor_interface = interface
-                    self._capabilities = None  # Invalidate cache
-                    return {"status": "success", "monitor_interface": interface}
-                except Exception as e:
-                    return _error_result(e)
-            else:
-                return {"status": "error", "message": "No monitor mode tools available (airmon-ng or iw)"}
-
-        else:  # stop
-            current_iface = getattr(self, "wifi_monitor_interface", None) or interface
-            if airmon_path:
-                try:
-                    subprocess.run([airmon_path, "stop", current_iface], capture_output=True, text=True, timeout=15)
-                    self.wifi_monitor_interface = None
-                    self._capabilities = None  # Invalidate cache
-                    return {"status": "success", "message": "Monitor mode disabled"}
-                except Exception as e:
-                    return _error_result(e)
-            elif iw_path:
-                try:
-                    subprocess.run(["ip", "link", "set", current_iface, "down"], capture_output=True)
-                    subprocess.run([iw_path, current_iface, "set", "type", "managed"], capture_output=True)
-                    subprocess.run(["ip", "link", "set", current_iface, "up"], capture_output=True)
-                    self.wifi_monitor_interface = None
-                    self._capabilities = None  # Invalidate cache
-                    return {"status": "success", "message": "Monitor mode disabled"}
-                except Exception as e:
-                    return _error_result(e)
-
-        return {"status": "error", "message": "Unknown action"}
-
     # =========================================================================
     # Mode-specific implementations
     # =========================================================================
@@ -929,8 +777,6 @@ class ModeManager:
         handlers = {
             "sensor": self._start_sensor,
             "adsb": self._start_adsb,
-            "wifi": self._start_wifi,
-            "bluetooth": self._start_bluetooth,
             "pager": self._start_pager,
             "ais": self._start_ais,
             "acars": self._start_acars,
@@ -993,14 +839,9 @@ class ModeManager:
         # Mode-specific cleanup
         if mode == "adsb":
             self.adsb_aircraft.clear()
-        elif mode == "wifi":
-            self.wifi_networks.clear()
-            self.wifi_clients.clear()
-        elif mode == "bluetooth":
-            self.bluetooth_devices.clear()
         elif mode == "tscm":
             # Clean up TSCM sub-threads
-            for sub_thread_name in ["tscm_wifi", "tscm_bt", "tscm_rf"]:
+            for sub_thread_name in ["tscm_rf"]:
                 if sub_thread_name in self.output_threads:
                     thread = self.output_threads[sub_thread_name]
                     if thread and thread.is_alive():
@@ -1449,622 +1290,9 @@ class ModeManager:
     # WIFI MODE (airodump-ng) - Uses Intercept's utilities
     # -------------------------------------------------------------------------
 
-    def _start_wifi(self, params: dict) -> dict:
-        """Start WiFi scanning using Intercept's UnifiedWiFiScanner."""
-        interface = params.get("interface")
-        channel = params.get("channel")
-        channels = params.get("channels")
-        band = params.get("band", "abg")
-        scan_type = params.get("scan_type", "deep")
-
-        # Handle quick scan - returns results synchronously
-        if scan_type == "quick":
-            return self._wifi_quick_scan(interface)
-
-        # Deep scan - use Intercept's UnifiedWiFiScanner
-        try:
-            from utils.wifi.scanner import get_wifi_scanner
-
-            scanner = get_wifi_scanner(interface)
-
-            # Store scanner reference
-            self._wifi_scanner_instance = scanner
-
-            # Check capabilities
-            caps = scanner.check_capabilities()
-            if not caps.can_deep_scan:
-                return {"status": "error", "message": f"Deep scan not available: {', '.join(caps.issues)}"}
-
-            # Convert band parameter
-            if band == "abg":
-                scan_band = "all"
-            elif band == "bg":
-                scan_band = "2.4"
-            elif band == "a":
-                scan_band = "5"
-            else:
-                scan_band = "all"
-
-            channel_list = None
-            if channels:
-                if isinstance(channels, str):
-                    channel_list = [c.strip() for c in channels.split(",") if c.strip()]
-                elif isinstance(channels, (list, tuple, set)):
-                    channel_list = list(channels)
-                else:
-                    channel_list = [channels]
-                try:
-                    channel_list = [int(c) for c in channel_list]
-                except (TypeError, ValueError):
-                    return {"status": "error", "message": "Invalid channels"}
-
-            # Start deep scan
-            if scanner.start_deep_scan(interface=interface, band=scan_band, channel=channel, channels=channel_list):
-                # Start thread to sync data to agent's dictionaries
-                thread = threading.Thread(target=self._wifi_data_sync, args=(scanner,), daemon=True)
-                thread.start()
-                self.output_threads["wifi"] = thread
-
-                return {
-                    "status": "started",
-                    "mode": "wifi",
-                    "interface": interface,
-                    "gps_enabled": gps_manager.is_running,
-                }
-            else:
-                return {"status": "error", "message": scanner.get_status().error or "Failed to start deep scan"}
-
-        except ImportError:
-            # Fallback to direct airodump-ng
-            return self._start_wifi_fallback(interface, channel, band, channels)
-        except Exception as e:
-            logger.error(f"WiFi scanner error: {e}")
-            return _error_result(e)
-
-    def _wifi_data_sync(self, scanner):
-        """Sync WiFi scanner data to agent's data structures."""
-        mode = "wifi"
-        stop_event = self.stop_events.get(mode)
-
-        while not (stop_event and stop_event.is_set()):
-            try:
-                gps_position = gps_manager.position
-
-                # Sync access points
-                for ap in scanner.access_points:
-                    net = ap.to_dict()
-                    if gps_position:
-                        net["agent_gps"] = gps_position
-                    self.wifi_networks[ap.bssid.upper()] = net
-
-                # Sync clients
-                for client in scanner.clients:
-                    client_data = client.to_dict()
-                    if gps_position:
-                        client_data["agent_gps"] = gps_position
-                    self.wifi_clients[client.mac.upper()] = client_data
-
-                time.sleep(2)
-            except Exception as e:
-                logger.debug(f"WiFi sync error: {e}")
-                time.sleep(2)
-
-        # Stop scanner when done
-        if hasattr(self, "_wifi_scanner_instance") and self._wifi_scanner_instance:
-            self._wifi_scanner_instance.stop_deep_scan()
-
-    def _start_wifi_fallback(
-        self,
-        interface: str | None,
-        channel: int | None,
-        band: str,
-        channels: list[int] | str | None = None,
-    ) -> dict:
-        """Fallback WiFi deep scan using airodump-ng directly."""
-        if not interface:
-            return {"status": "error", "message": "WiFi interface required"}
-
-        # Validate interface
-        try:
-            from utils.validation import validate_network_interface
-
-            interface = validate_network_interface(interface)
-        except (ImportError, ValueError):
-            if not os.path.exists(f"/sys/class/net/{interface}"):
-                return {"status": "error", "message": f"Interface {interface} not found"}
-
-        csv_path = "/tmp/intercept_agent_wifi"
-        for f in [f"{csv_path}-01.csv", f"{csv_path}-01.cap", f"{csv_path}-01.gps"]:
-            with contextlib.suppress(OSError):
-                os.remove(f)
-
-        airodump_path = self._get_tool_path("airodump-ng")
-        if not airodump_path:
-            return _tool_missing("airodump-ng")
-
-        output_formats = "csv,gps" if gps_manager.is_running else "csv"
-        cmd = [airodump_path, "-w", csv_path, "--output-format", output_formats, "--band", band]
-        if gps_manager.is_running:
-            cmd.append("--gpsd")
-        channel_list = None
-        if channels:
-            if isinstance(channels, str):
-                channel_list = [c.strip() for c in channels.split(",") if c.strip()]
-            elif isinstance(channels, (list, tuple, set)):
-                channel_list = list(channels)
-            else:
-                channel_list = [channels]
-            try:
-                channel_list = [int(c) for c in channel_list]
-            except (TypeError, ValueError):
-                return {"status": "error", "message": "Invalid channels"}
-
-        if channel_list:
-            cmd.extend(["-c", ",".join(str(c) for c in channel_list)])
-        elif channel:
-            cmd.extend(["-c", str(channel)])
-        cmd.append(interface)
-
-        try:
-            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            self.processes["wifi"] = proc
-
-            time.sleep(0.5)
-            if proc.poll() is not None:
-                stderr = proc.stderr.read().decode("utf-8", errors="ignore")
-                return {"status": "error", "message": f"airodump-ng failed: {stderr[:200]}"}
-
-            thread = threading.Thread(target=self._wifi_csv_reader, args=(csv_path,), daemon=True)
-            thread.start()
-            self.output_threads["wifi"] = thread
-
-            return {"status": "started", "mode": "wifi", "interface": interface, "gps_enabled": gps_manager.is_running}
-        except Exception as e:
-            return _error_result(e)
-
-    def _wifi_quick_scan(self, interface: str | None) -> dict:
-        """
-        Perform a quick one-shot WiFi scan using system tools.
-
-        Uses nmcli, iw, or iwlist (no monitor mode required).
-        Returns results synchronously.
-        """
-        try:
-            from utils.wifi.scanner import get_wifi_scanner
-
-            scanner = get_wifi_scanner()
-            result = scanner.quick_scan(interface=interface, timeout=15.0)
-
-            if result.error:
-                return {"status": "error", "message": result.error, "warnings": result.warnings}
-
-            # Convert access points to dict format
-            networks = []
-            gps_position = gps_manager.position
-            for ap in result.access_points:
-                net = ap.to_dict()
-                # Add agent GPS if available
-                if gps_position:
-                    net["agent_gps"] = gps_position
-                networks.append(net)
-
-            return {
-                "status": "success",
-                "scan_type": "quick",
-                "access_points": networks,
-                "networks": networks,  # Alias for compatibility
-                "network_count": len(networks),
-                "warnings": result.warnings,
-                "gps_enabled": gps_manager.is_running,
-                "agent_gps": gps_position,
-            }
-
-        except ImportError:
-            # Fallback: simple nmcli scan
-            return self._wifi_quick_scan_fallback(interface)
-        except Exception as e:
-            logger.exception("Quick WiFi scan failed")
-            return _error_result(e)
-
-    def _wifi_quick_scan_fallback(self, interface: str | None) -> dict:
-        """Fallback quick scan using nmcli directly."""
-        nmcli_path = shutil.which("nmcli")
-        if not nmcli_path:
-            return _tool_missing("nmcli")
-
-        try:
-            # Trigger rescan
-            subprocess.run([nmcli_path, "device", "wifi", "rescan"], capture_output=True, timeout=5)
-
-            # Get results
-            cmd = [nmcli_path, "-t", "-f", "BSSID,SSID,CHAN,SIGNAL,SECURITY", "device", "wifi", "list"]
-            if interface:
-                cmd.extend(["ifname", interface])
-
-            result = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
-
-            if result.returncode != 0:
-                return {"status": "error", "message": f"nmcli failed: {result.stderr}"}
-
-            networks = []
-            gps_position = gps_manager.position
-            for line in result.stdout.strip().split("\n"):
-                if not line.strip():
-                    continue
-                parts = line.split(":")
-                if len(parts) >= 5:
-                    net = {
-                        "bssid": parts[0],
-                        "essid": parts[1],
-                        "channel": int(parts[2]) if parts[2].isdigit() else 0,
-                        "signal": int(parts[3]) if parts[3].isdigit() else 0,
-                        "rssi_current": int(parts[3]) - 100 if parts[3].isdigit() else -100,  # Convert % to dBm approx
-                        "security": parts[4],
-                    }
-                    if gps_position:
-                        net["agent_gps"] = gps_position
-                    networks.append(net)
-
-            return {
-                "status": "success",
-                "scan_type": "quick",
-                "access_points": networks,
-                "networks": networks,
-                "network_count": len(networks),
-                "warnings": ["Using fallback nmcli scanner"],
-                "gps_enabled": gps_manager.is_running,
-                "agent_gps": gps_position,
-            }
-
-        except subprocess.TimeoutExpired:
-            return {"status": "error", "message": "nmcli scan timed out"}
-        except Exception as e:
-            return _error_result(e)
-
-    def _wifi_csv_reader(self, csv_path: str):
-        """Periodically parse airodump-ng CSV and GPS output."""
-        mode = "wifi"
-        stop_event = self.stop_events.get(mode)
-        csv_file = csv_path + "-01.csv"
-        gps_file = csv_path + "-01.gps"
-
-        while not (stop_event and stop_event.is_set()):
-            if os.path.exists(csv_file):
-                try:
-                    # Parse GPS file for accurate coordinates (if available)
-                    gps_data = self._parse_airodump_gps(gps_file) if os.path.exists(gps_file) else None
-
-                    networks, clients = self._parse_airodump_csv(csv_file, gps_data)
-                    self.wifi_networks = networks
-                    self.wifi_clients = clients
-                except Exception as e:
-                    logger.error(f"CSV parse error: {e}")
-
-            time.sleep(2)
-
-        logger.info("WiFi CSV reader stopped")
-
-    def _parse_airodump_gps(self, gps_path: str) -> dict | None:
-        """
-        Parse airodump-ng GPS file for accurate coordinates.
-
-        Format:
-        <?xml version="1.0" encoding="ISO-8859-1"?>
-        <!DOCTYPE gps-run SYSTEM "...">
-        <gps-run gps-version="1">
-        <gps-point lat="LAT" lon="LON" alt="ALT" spd="SPD" time="TIME"/>
-        ...
-        </gps-run>
-
-        Returns the most recent GPS point.
-        """
-        try:
-            import xml.etree.ElementTree as ET
-
-            tree = ET.parse(gps_path)
-            root = tree.getroot()
-
-            # Get the last (most recent) GPS point
-            gps_points = root.findall(".//gps-point")
-            if gps_points:
-                last_point = gps_points[-1]
-                lat = last_point.get("lat")
-                lon = last_point.get("lon")
-                alt = last_point.get("alt")
-
-                if lat and lon:
-                    return {
-                        "lat": float(lat),
-                        "lon": float(lon),
-                        "altitude": float(alt) if alt else None,
-                        "source": "airodump_gps",
-                    }
-        except Exception as e:
-            logger.debug(f"GPS file parse error: {e}")
-
-        return None
-
-    def _parse_airodump_csv(self, csv_path: str, gps_data: dict | None = None) -> tuple[dict, dict]:
-        """Parse airodump-ng CSV file using Intercept's existing parser."""
-        networks = {}
-        clients = {}
-
-        try:
-            # Use Intercept's robust airodump parser (handles edge cases, proper CSV parsing)
-            from utils.wifi.parsers.airodump import parse_airodump_csv
-
-            network_obs, client_list = parse_airodump_csv(csv_path)
-
-            # Convert WiFiObservation objects to dicts for agent format
-            for obs in network_obs:
-                networks[obs.bssid] = {
-                    "bssid": obs.bssid,
-                    "essid": obs.essid or "Hidden",
-                    "channel": obs.channel,
-                    "frequency_mhz": obs.frequency_mhz,
-                    "signal": obs.rssi,
-                    "security": obs.security,
-                    "cipher": obs.cipher,
-                    "auth": obs.auth,
-                    "vendor": obs.vendor,
-                    "beacon_count": obs.beacon_count,
-                    "data_count": obs.data_count,
-                    "band": obs.band,
-                    "last_seen": datetime.now(timezone.utc).isoformat(),
-                }
-
-            # Convert client dicts (already in dict format from parser)
-            for client in client_list:
-                mac = client.get("mac")
-                if mac:
-                    clients[mac] = {
-                        "mac": mac,
-                        "signal": client.get("rssi"),
-                        "bssid": client.get("bssid"),
-                        "probes": ",".join(client.get("probed_essids", [])),
-                        "packets": client.get("packets", 0),
-                        "last_seen": datetime.now(timezone.utc).isoformat(),
-                    }
-
-            logger.debug(f"Parsed {len(networks)} networks, {len(clients)} clients")
-
-        except ImportError:
-            logger.warning("Intercept WiFi parser not available, using fallback")
-            # Fallback: simple parsing if running standalone
-            try:
-                with open(csv_path, errors="replace") as f:
-                    content = f.read()
-                for section in content.split("\n\n"):
-                    lines = section.strip().split("\n")
-                    if not lines:
-                        continue
-                    header = lines[0]
-                    if "BSSID" in header and "ESSID" in header:
-                        for line in lines[1:]:
-                            parts = [p.strip() for p in line.split(",")]
-                            if len(parts) >= 14 and ":" in parts[0]:
-                                networks[parts[0]] = {
-                                    "bssid": parts[0],
-                                    "channel": int(parts[3]) if parts[3].lstrip("-").isdigit() else None,
-                                    "signal": int(parts[8]) if parts[8].lstrip("-").isdigit() else None,
-                                    "security": parts[5],
-                                    "essid": parts[13] or "Hidden",
-                                    "last_seen": datetime.now(timezone.utc).isoformat(),
-                                }
-                    elif "Station MAC" in header:
-                        for line in lines[1:]:
-                            parts = [p.strip() for p in line.split(",")]
-                            if len(parts) >= 6 and ":" in parts[0]:
-                                clients[parts[0]] = {
-                                    "mac": parts[0],
-                                    "signal": int(parts[3]) if parts[3].lstrip("-").isdigit() else None,
-                                    "bssid": parts[5] if ":" in parts[5] else None,
-                                    "probes": parts[6] if len(parts) > 6 else "",
-                                    "last_seen": datetime.now(timezone.utc).isoformat(),
-                                }
-            except Exception as e:
-                logger.error(f"Fallback CSV parse error: {e}")
-
-        except Exception as e:
-            logger.error(f"Error parsing CSV: {e}")
-
-        # Add GPS to all entries
-        # Prefer GPS from airodump's .gps file (more accurate timestamp)
-        # Fall back to GPSManager if no .gps file data
-        if gps_data:
-            # Use GPS coordinates from airodump's GPS file
-            gps_pos = {
-                "lat": gps_data["lat"],
-                "lon": gps_data["lon"],
-                "altitude": gps_data.get("altitude"),
-                "source": "airodump_gps",  # Mark as from airodump GPS file
-            }
-            logger.debug(f"Using airodump GPS: {gps_data['lat']:.6f}, {gps_data['lon']:.6f}")
-        else:
-            # Fall back to GPSManager position
-            gps_pos = gps_manager.position
-
-        if gps_pos:
-            for net in networks.values():
-                net["agent_gps"] = gps_pos
-            for client in clients.values():
-                client["agent_gps"] = gps_pos
-
-        return networks, clients
-
     # -------------------------------------------------------------------------
     # BLUETOOTH MODE
     # -------------------------------------------------------------------------
-
-    def _start_bluetooth(self, params: dict) -> dict:
-        """Start Bluetooth scanning using Intercept's BluetoothScanner."""
-        adapter = params.get("adapter", "hci0")
-        mode_param = params.get("mode", "auto")
-        duration = params.get("duration")
-
-        try:
-            # Use Intercept's BluetoothScanner
-            from utils.bluetooth.scanner import BluetoothScanner
-
-            scanner = BluetoothScanner(adapter_id=adapter)
-
-            # Store scanner reference
-            self._bluetooth_scanner_instance = scanner
-
-            # Set callback for device updates
-            def on_device_updated(device):
-                # Convert to agent's format and store
-                self.bluetooth_devices[device.address.upper()] = {
-                    "mac": device.address.upper(),
-                    "name": device.name,
-                    "rssi": device.rssi_current,
-                    "protocol": device.protocol,
-                    "last_seen": device.last_seen.isoformat() if device.last_seen else None,
-                    "first_seen": device.first_seen.isoformat() if device.first_seen else None,
-                    "agent_gps": gps_manager.position,
-                }
-
-            scanner.add_device_callback(on_device_updated)
-
-            # Start scanning
-            if scanner.start_scan(mode=mode_param, duration_s=duration):
-                # Start thread to sync device data
-                thread = threading.Thread(target=self._bluetooth_data_sync, args=(scanner,), daemon=True)
-                thread.start()
-                self.output_threads["bluetooth"] = thread
-
-                return {
-                    "status": "started",
-                    "mode": "bluetooth",
-                    "adapter": adapter,
-                    "backend": scanner.get_status().backend,
-                    "gps_enabled": gps_manager.is_running,
-                }
-            else:
-                return {"status": "error", "message": scanner.get_status().error or "Failed to start scan"}
-
-        except ImportError:
-            # Fallback to direct bluetoothctl if scanner not available
-            return self._start_bluetooth_fallback(adapter)
-        except Exception as e:
-            logger.error(f"Bluetooth scanner error: {e}")
-            return _error_result(e)
-
-    def _bluetooth_data_sync(self, scanner):
-        """Sync Bluetooth scanner data to agent's data structures."""
-        mode = "bluetooth"
-        stop_event = self.stop_events.get(mode)
-
-        while not (stop_event and stop_event.is_set()):
-            try:
-                # Get devices from scanner
-                devices = scanner.get_devices()
-                for device in devices:
-                    self.bluetooth_devices[device.address.upper()] = {
-                        "mac": device.address.upper(),
-                        "name": device.name,
-                        "rssi": device.rssi_current,
-                        "protocol": device.protocol,
-                        "last_seen": device.last_seen.isoformat() if device.last_seen else None,
-                        "agent_gps": gps_manager.position,
-                    }
-                time.sleep(1)
-            except Exception as e:
-                logger.debug(f"Bluetooth sync error: {e}")
-                time.sleep(1)
-
-        # Stop scanner when done
-        if hasattr(self, "_bluetooth_scanner_instance") and self._bluetooth_scanner_instance:
-            self._bluetooth_scanner_instance.stop_scan()
-
-    def _start_bluetooth_fallback(self, adapter: str) -> dict:
-        """Fallback Bluetooth scanning using bluetoothctl directly."""
-        if not shutil.which("bluetoothctl"):
-            return _tool_missing("bluetoothctl")
-
-        thread = threading.Thread(target=self._bluetooth_scanner_fallback, args=(adapter,), daemon=True)
-        thread.start()
-        self.output_threads["bluetooth"] = thread
-
-        return {
-            "status": "started",
-            "mode": "bluetooth",
-            "adapter": adapter,
-            "backend": "bluetoothctl",
-            "gps_enabled": gps_manager.is_running,
-        }
-
-    def _bluetooth_scanner_fallback(self, adapter: str):
-        """Fallback scan using bluetoothctl directly."""
-        mode = "bluetooth"
-        stop_event = self.stop_events.get(mode)
-
-        try:
-            proc = subprocess.Popen(
-                ["bluetoothctl"],
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-            )
-            self.processes["bluetooth"] = proc
-
-            proc.stdin.write(b"scan on\n")
-            proc.stdin.flush()
-
-            while not (stop_event and stop_event.is_set()):
-                line = proc.stdout.readline()
-                if not line:
-                    break
-
-                line = line.decode("utf-8", errors="replace").strip()
-                if "Device" in line:
-                    self._parse_bluetooth_line(line)
-
-                time.sleep(0.1)
-
-            proc.stdin.write(b"scan off\n")
-            proc.stdin.write(b"exit\n")
-            proc.stdin.flush()
-            proc.wait(timeout=2)
-
-        except Exception as e:
-            logger.error(f"Bluetooth scanner error: {e}")
-        finally:
-            logger.info("Bluetooth scanner stopped")
-
-    def _parse_bluetooth_line(self, line: str):
-        """Parse bluetoothctl output line."""
-        import re
-
-        # Match device address (MAC)
-        mac_match = re.search(r"([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})", line)
-        if not mac_match:
-            return
-
-        mac = mac_match.group(1).upper()
-        device = self.bluetooth_devices.get(mac) or {"mac": mac}
-        device["last_seen"] = datetime.now(timezone.utc).isoformat()
-
-        # Extract name
-        if "[NEW]" in line or "[CHG]" in line and "Name:" not in line:
-            # Try to get name after MAC
-            parts = line.split(mac)
-            if len(parts) > 1:
-                name = parts[1].strip()
-                if name and not name.startswith("RSSI") and not name.startswith("ManufacturerData"):
-                    device["name"] = name
-
-        # Extract RSSI
-        rssi_match = re.search(r"RSSI:\s*(-?\d+)", line)
-        if rssi_match:
-            device["rssi"] = int(rssi_match.group(1))
-
-        # Add GPS
-        gps_pos = gps_manager.position
-        if gps_pos:
-            device["agent_gps"] = gps_pos
-
-        self.bluetooth_devices[mac] = device
 
     # -------------------------------------------------------------------------
     # PAGER MODE (rtl_fm | multimon-ng)
@@ -3043,11 +2271,7 @@ class ModeManager:
         self.tscm_wifi_clients.clear()
 
         # Get params for what to scan
-        scan_wifi = params.get("wifi", True)
-        scan_bt = params.get("bluetooth", True)
         scan_rf = params.get("rf", True)
-        wifi_interface = params.get("wifi_interface") or params.get("interface")
-        bt_adapter = params.get("bt_interface") or params.get("adapter", "hci0")
         sdr_device = params.get("sdr_device", params.get("device", 0))
         sweep_type = params.get("sweep_type")
 
@@ -3059,16 +2283,12 @@ class ModeManager:
         # Start the combined TSCM scanner thread using existing Intercept functions
         thread = threading.Thread(
             target=self._tscm_scanner_thread,
-            args=(scan_wifi, scan_bt, scan_rf, wifi_interface, bt_adapter, sdr_device, baseline_id, sweep_type),
+            args=(scan_rf, sdr_device, baseline_id, sweep_type),
             daemon=True,
         )
         thread.start()
         self.output_threads["tscm"] = thread
 
-        if scan_wifi:
-            started_scans.append("wifi")
-        if scan_bt:
-            started_scans.append("bluetooth")
         if scan_rf:
             started_scans.append("rf")
 
@@ -3082,11 +2302,7 @@ class ModeManager:
 
     def _tscm_scanner_thread(
         self,
-        scan_wifi: bool,
-        scan_bt: bool,
         scan_rf: bool,
-        wifi_interface: str | None,
-        bt_adapter: str,
         sdr_device: int,
         baseline_id: int | None = None,
         sweep_type: str | None = None,
@@ -3103,7 +2319,7 @@ class ModeManager:
         stop_event = self.stop_events.get(mode)
 
         # Import existing Intercept TSCM functions
-        from routes.tscm import _scan_bluetooth_devices, _scan_rf_signals, _scan_wifi_clients, _scan_wifi_networks
+        from routes.tscm import _scan_rf_signals
 
         logger.info("TSCM imports successful")
 
@@ -3139,9 +2355,6 @@ class ModeManager:
             self._tscm_correlation = None
 
         # Track devices seen during this sweep (like local mode's all_wifi/all_bt dicts)
-        seen_wifi = {}
-        seen_wifi_clients = {}
-        seen_bt = {}
 
         last_rf_scan = 0
         rf_scan_interval = 30
@@ -3149,152 +2362,6 @@ class ModeManager:
         while not (stop_event and stop_event.is_set()):
             try:
                 current_time = time.time()
-
-                # WiFi scan using Intercept's function (same as local mode)
-                if scan_wifi:
-                    try:
-                        wifi_networks = _scan_wifi_networks(wifi_interface or "")
-                        for net in wifi_networks:
-                            bssid = net.get("bssid", "").upper()
-                            if bssid and bssid not in seen_wifi:
-                                # First time seeing this device during sweep
-                                seen_wifi[bssid] = net
-
-                                # Enrich with classification/scoring
-                                enriched = dict(net)
-                                # Ensure power/signal is numeric (scanner may return string)
-                                if "power" in enriched:
-                                    try:
-                                        enriched["power"] = int(enriched["power"])
-                                    except (ValueError, TypeError):
-                                        enriched["power"] = -100
-                                if "signal" in enriched and enriched["signal"] is not None:
-                                    try:
-                                        enriched["signal"] = int(enriched["signal"])
-                                    except (ValueError, TypeError):
-                                        enriched["signal"] = -100
-
-                                # Analyze for threats (same as local mode)
-                                if self._tscm_detector:
-                                    threat = self._tscm_detector.analyze_wifi_device(enriched)
-                                    if threat:
-                                        self.tscm_anomalies.append(threat)
-                                        if len(self.tscm_anomalies) > 100:
-                                            self.tscm_anomalies = self.tscm_anomalies[-100:]
-                                        print(
-                                            f"[TSCM] WiFi threat: {threat.get('threat_type')} - {threat.get('name')}",
-                                            flush=True,
-                                        )
-
-                                    classification = self._tscm_detector.classify_wifi_device(enriched)
-                                    enriched["is_new"] = not classification.get("in_baseline", False)
-                                    enriched["reasons"] = classification.get("reasons", [])
-
-                                if self._tscm_correlation:
-                                    profile = self._tscm_correlation.analyze_wifi_device(enriched)
-                                    enriched["classification"] = profile.risk_level.value
-                                    enriched["score"] = profile.total_score
-                                    enriched["score_modifier"] = profile.score_modifier
-                                    enriched["known_device"] = profile.known_device
-                                    enriched["known_device_name"] = profile.known_device_name
-                                    enriched["indicators"] = [
-                                        {"type": i.type.value, "desc": i.description} for i in profile.indicators
-                                    ]
-                                    enriched["recommended_action"] = profile.recommended_action
-
-                                self.wifi_networks[bssid] = enriched
-
-                        # WiFi clients (monitor mode only)
-                        try:
-                            wifi_clients = _scan_wifi_clients(wifi_interface or "")
-                            for client in wifi_clients:
-                                mac = (client.get("mac") or "").upper()
-                                if not mac or mac in seen_wifi_clients:
-                                    continue
-                                seen_wifi_clients[mac] = client
-
-                                rssi_val = client.get("rssi_current")
-                                if rssi_val is None:
-                                    rssi_val = client.get("rssi_median") or client.get("rssi_ema")
-
-                                client_device = {
-                                    "mac": mac,
-                                    "vendor": client.get("vendor"),
-                                    "name": client.get("vendor") or "WiFi Client",
-                                    "rssi": rssi_val,
-                                    "associated_bssid": client.get("associated_bssid"),
-                                    "probed_ssids": client.get("probed_ssids", []),
-                                    "probe_count": client.get("probe_count", len(client.get("probed_ssids", []))),
-                                    "is_client": True,
-                                }
-
-                                if self._tscm_correlation:
-                                    profile = self._tscm_correlation.analyze_wifi_device(client_device)
-                                    client_device["classification"] = profile.risk_level.value
-                                    client_device["score"] = profile.total_score
-                                    client_device["score_modifier"] = profile.score_modifier
-                                    client_device["known_device"] = profile.known_device
-                                    client_device["known_device_name"] = profile.known_device_name
-                                    client_device["indicators"] = [
-                                        {"type": i.type.value, "desc": i.description} for i in profile.indicators
-                                    ]
-                                    client_device["recommended_action"] = profile.recommended_action
-
-                                self.tscm_wifi_clients[mac] = client_device
-                        except Exception as e:
-                            logger.debug(f"WiFi client scan error: {e}")
-                    except Exception as e:
-                        logger.debug(f"WiFi scan error: {e}")
-
-                # Bluetooth scan using Intercept's function (same as local mode)
-                if scan_bt:
-                    try:
-                        bt_devices = _scan_bluetooth_devices(bt_adapter, duration=5)
-                        for dev in bt_devices:
-                            mac = dev.get("mac", "").upper()
-                            if mac and mac not in seen_bt:
-                                # First time seeing this device during sweep
-                                seen_bt[mac] = dev
-
-                                # Enrich with classification/scoring
-                                enriched = dict(dev)
-                                # Ensure rssi/signal is numeric (scanner may return string)
-                                if "rssi" in enriched and enriched["rssi"] is not None:
-                                    try:
-                                        enriched["rssi"] = int(enriched["rssi"])
-                                    except (ValueError, TypeError):
-                                        enriched["rssi"] = -100
-
-                                # Analyze for threats (same as local mode)
-                                if self._tscm_detector:
-                                    threat = self._tscm_detector.analyze_bt_device(enriched)
-                                    if threat:
-                                        self.tscm_anomalies.append(threat)
-                                        if len(self.tscm_anomalies) > 100:
-                                            self.tscm_anomalies = self.tscm_anomalies[-100:]
-                                        logger.info(
-                                            f"TSCM BT threat: {threat.get('threat_type')} - {threat.get('name')}"
-                                        )
-
-                                    classification = self._tscm_detector.classify_bt_device(enriched)
-                                    enriched["is_new"] = not classification.get("in_baseline", False)
-                                    enriched["reasons"] = classification.get("reasons", [])
-
-                                if self._tscm_correlation:
-                                    profile = self._tscm_correlation.analyze_bluetooth_device(enriched)
-                                    enriched["classification"] = profile.risk_level.value
-                                    enriched["score"] = profile.total_score
-                                    enriched["score_modifier"] = profile.score_modifier
-                                    enriched["known_device"] = profile.known_device
-                                    enriched["known_device_name"] = profile.known_device_name
-                                    enriched["indicators"] = [
-                                        {"type": i.type.value, "desc": i.description} for i in profile.indicators
-                                    ]
-                                    enriched["recommended_action"] = profile.recommended_action
-
-                                self.bluetooth_devices[mac] = enriched
-                    except Exception as e:
-                        logger.debug(f"Bluetooth scan error: {e}")
 
                 # RF scan using Intercept's function (less frequently)
                 if scan_rf and (current_time - last_rf_scan) >= rf_scan_interval:
@@ -3845,12 +2912,6 @@ class InterceptAgentHandler(BaseHTTPRequestHandler):
             if "push_interval" in body:
                 config.push_interval = int(body["push_interval"])
             self._send_json({"status": "updated", "config": config.to_dict()})
-
-        elif path == "/wifi/monitor":
-            # Enable/disable monitor mode on WiFi interface
-            result = mode_manager.toggle_monitor_mode(body)
-            status = 200 if result.get("status") == "success" else 400
-            self._send_json(result, status)
 
         elif path.startswith("/") and path.count("/") == 2:
             # /{mode}/start or /{mode}/stop

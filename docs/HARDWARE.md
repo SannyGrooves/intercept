@@ -6,7 +6,6 @@
 |----------|-----------------|-------|-------|
 | **RTL-SDR** | 24 - 1766 MHz | ~$25-35 | Recommended for beginners |
 | **LimeSDR** | 0.1 - 3800 MHz | ~$300 | Wide range, requires SoapySDR |
-| **HackRF** | 1 - 6000 MHz | ~$300 | Ultra-wide range, requires SoapySDR |
 
 INTERCEPT automatically detects connected devices.
 
@@ -28,14 +27,9 @@ brew install python@3.11 librtlsdr multimon-ng rtl_433 ffmpeg
 # ADS-B aircraft tracking
 brew install dump1090-mutability
 
-# WiFi tools (optional)
-brew install aircrack-ng
-
 # LimeSDR support (optional)
 brew install soapysdr limesuite soapylms7
 
-# HackRF support (optional)
-brew install hackrf soapyhackrf
 ```
 
 ### Debian / Ubuntu / Raspberry Pi OS
@@ -52,17 +46,9 @@ sudo apt install -y rtl-sdr multimon-ng rtl-433 ffmpeg
 sudo apt install -y dump1090-mutability
 # Alternative: dump1090-fa (FlightAware version)
 
-# WiFi tools (optional)
-sudo apt install -y aircrack-ng
-
-# Bluetooth tools (optional)
-sudo apt install -y bluez bluetooth
-
 # LimeSDR support (optional)
 sudo apt install -y soapysdr-tools limesuite soapysdr-module-lms7
 
-# HackRF support (optional)
-sudo apt install -y hackrf soapysdr-module-hackrf
 ```
 
 ---
@@ -228,7 +214,7 @@ python3 intercept.py --check-deps
 # RTL-SDR
 rtl_test
 
-# LimeSDR/HackRF (via SoapySDR)
+# LimeSDR (via SoapySDR)
 SoapySDRUtil --find
 ```
 
@@ -244,20 +230,13 @@ SoapySDRUtil --find
 | `rtl_433` | rtl-433 | rtl_433 | 433MHz sensors |
 | `dump1090` | dump1090-mutability | dump1090-mutability | ADS-B tracking |
 | `ffmpeg` | ffmpeg | ffmpeg | Listening Post audio |
-| `airmon-ng` | aircrack-ng | aircrack-ng | WiFi monitor mode |
-| `airodump-ng` | aircrack-ng | aircrack-ng | WiFi scanning |
-| `aireplay-ng` | aircrack-ng | aircrack-ng | WiFi deauth (optional) |
-| `hcitool` | bluez | N/A | Bluetooth scanning |
-| `bluetoothctl` | bluez | N/A | Bluetooth control |
-| `hciconfig` | bluez | N/A | Bluetooth config |
 
 ### Optional tools:
 | Tool | Package (Debian) | Package (macOS) | Purpose |
 |------|------------------|-----------------|---------|
 | `ffmpeg` | ffmpeg | ffmpeg | Alternative audio encoder |
-| `SoapySDRUtil` | soapysdr-tools | soapysdr | LimeSDR/HackRF support |
+| `SoapySDRUtil` | soapysdr-tools | soapysdr | LimeSDR support |
 | `LimeUtil` | limesuite | limesuite | LimeSDR native tools |
-| `hackrf_info` | hackrf | hackrf | HackRF native tools |
 
 ### Python dependencies (requirements.txt):
 | Package | Purpose |
@@ -289,19 +268,6 @@ https://github.com/flightaware/dump1090
 
 TSCM (Technical Surveillance Countermeasures) mode requires specific hardware for full functionality:
 
-### BLE Scanning (Tracker Detection)
-- Any Bluetooth adapter supported by your OS
-- `bleak` Python library for manufacturer data detection
-- Detects: AirTags, Tile, SmartTags, ESP32/ESP8266 devices
-
-```bash
-# Install bleak
-pip install bleak>=0.21.0
-
-# Or via apt (Debian/Ubuntu)
-sudo apt install python3-bleak
-```
-
 ### RF Spectrum Analysis
 - **RTL-SDR dongle** (required for RF sweeps)
 - `rtl_power` command from `rtl-sdr` package
@@ -315,7 +281,6 @@ Frequency bands scanned:
 | 868 MHz ISM | 868-869 MHz | EU IoT devices |
 | 915 MHz ISM | 902-928 MHz | US IoT devices |
 | 1.2 GHz | 1200-1300 MHz | Video transmitters |
-| 2.4 GHz ISM | 2400-2500 MHz | WiFi/BT/Video |
 
 ```bash
 # Linux
@@ -324,13 +289,6 @@ sudo apt install rtl-sdr
 # macOS
 brew install librtlsdr
 ```
-
-### WiFi Scanning
-- Standard WiFi adapter (managed mode for basic scanning)
-- Monitor mode capable adapter for advanced features
-- `aircrack-ng` suite for monitor mode management
-
----
 
 ## Listening Post — Icecast Setup
 
@@ -385,8 +343,6 @@ For audio troubleshooting, see [TROUBLESHOOTING.md](TROUBLESHOOTING.md#audio-str
 
 ## Notes
 
-- **Bluetooth on macOS**: Uses bleak library (CoreBluetooth backend), bluez tools not needed
-- **WiFi on macOS**: Monitor mode has limited support, full functionality on Linux
 - **System tools**: `iw`, `iwconfig`, `rfkill`, `ip` are pre-installed on most Linux systems
-- **TSCM on macOS**: BLE and WiFi scanning work; RF spectrum requires RTL-SDR
+- **TSCM on macOS**: RF spectrum sweep needs an RTL-SDR
 

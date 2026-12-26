@@ -4,7 +4,7 @@ Detailed instructions for each mode.
 
 ## Pager Mode
 
-1. **Select Hardware** - Choose your SDR type (RTL-SDR, LimeSDR, or HackRF)
+1. **Select Hardware** - Choose your SDR type (RTL-SDR)
 2. **Select Device** - Choose your SDR device from the dropdown
 3. **Set Frequency** - Enter a frequency in MHz or use a preset
 4. **Choose Protocols** - Select which protocols to decode (POCSAG/FLEX)
@@ -26,48 +26,6 @@ Detailed instructions for each mode.
 4. **View Sensors** - Decoded sensor data appears in real-time
 
 Supports 200+ protocols including weather stations, TPMS, doorbells, and IoT devices.
-
-## WiFi Mode
-
-1. **Select Interface** - Choose a WiFi adapter capable of monitor mode
-2. **Enable Monitor Mode** - Click "Enable Monitor" (uncheck "Kill processes" to preserve other connections)
-3. **Start Scanning** - Click "Start Scanning" to begin
-4. **View Networks** - Networks appear in the output panel with signal strength
-5. **Track Devices** - Click the chart icon on any network to track its signal over time
-6. **Capture Handshakes** - Click "Capture" on a network to start handshake capture
-
-### Tips
-
-- Run with `sudo` for monitor mode to work
-- Check your adapter supports monitor mode: `iw list | grep monitor`
-- Use "Kill processes" option if NetworkManager interferes
-
-## Bluetooth Mode
-
-1. **Select Interface** - Choose your Bluetooth adapter
-2. **Choose Mode** - Select scan mode (hcitool, bluetoothctl)
-3. **Start Scanning** - Click "Start Scanning"
-4. **View Devices** - Devices appear with name, address, and classification
-
-### Tracker Detection
-
-INTERCEPT automatically detects known trackers:
-- Apple AirTag
-- Tile
-- Samsung SmartTag
-- Chipolo
-
-## Sub-GHz Analyzer
-
-1. **Connect HackRF** - Plug in your HackRF One device
-2. **Set Frequency** - Enter a frequency in the 300-928 MHz ISM range or use a preset
-3. **Start Capture** - Click "Start Capture" to begin signal analysis
-4. **View Spectrum** - Real-time spectrum visualization of the selected band
-5. **Protocol Decoding** - Identified protocols are displayed with decoded data
-
-### Supported Protocols
-
-Common ISM band protocols including garage doors, key fobs, weather stations, and IoT devices in the 300-928 MHz range.
 
 ## VDL2 (Aircraft Datalink)
 
@@ -342,138 +300,20 @@ Digital Selective Calling monitoring runs alongside AIS:
 2. **View Meters** - Decoded meter data appears with meter ID, type, and consumption
 3. **Filter** - Filter by meter type (electric, gas, water) or meter ID
 
-## BT Locate (SAR Device Location)
-
-1. **Set Target** - Enter one or more target identifiers:
-   - **MAC Address** - Exact Bluetooth address (AA:BB:CC:DD:EE:FF)
-   - **Name Pattern** - Substring match (e.g., "iPhone", "Galaxy")
-   - **IRK** - 32-character hex Identity Resolving Key for RPA resolution
-   - **Detect IRKs** - Click "Detect" to auto-extract IRKs from paired devices
-2. **Choose Environment** - Select the RF environment preset:
-   - **Open Field** (n=2.0) - Best for open areas with line-of-sight
-   - **Outdoor** (n=2.2) - Default, works well in most outdoor settings
-   - **Indoor** (n=3.0) - For buildings with walls and obstacles
-3. **Start Locate** - Click "Start Locate" to begin tracking
-4. **Monitor HUD** - The proximity display shows:
-   - Proximity band (IMMEDIATE / NEAR / FAR)
-   - Estimated distance in meters
-   - Raw RSSI and smoothed RSSI average
-   - Detection count and GPS-tagged points
-5. **Follow the Signal** - Move towards stronger signal (higher RSSI / closer distance)
-6. **Audio Alerts** - Enable audio for proximity tones that increase in pitch as you get closer
-7. **Review Trail** - Check the map for GPS-tagged detection trail
-
-### Hand-off from Bluetooth Mode
-
-1. Open Bluetooth scanning mode and find the target device
-2. Click the "Locate" button on the device card
-3. BT Locate opens with the device pre-filled
-4. Click "Start Locate" to begin tracking
-
-### Tips
-
-- For devices with address randomization (iPhones, modern Android), use the IRK method
-- Click "Detect" next to the IRK field to auto-extract IRKs from paired devices
-- The RSSI chart shows signal trend over time — use it to determine if you're getting closer
-- Clear the trail when starting a new search area
-
-## WiFi Locate Mode
-
-1. **Set Target** - Enter a BSSID (MAC address) in AA:BB:CC:DD:EE:FF format, or hand off from WiFi mode
-2. **Choose Environment** - Select the RF environment preset:
-   - **Open Field** (n=2.0) - Best for open areas with line-of-sight
-   - **Outdoor** (n=2.8) - Default, works well in most outdoor settings
-   - **Indoor** (n=3.5) - For buildings with walls and obstacles
-3. **Start Locate** - Click "Start Locate" to begin tracking
-4. **Monitor Signal** - The HUD shows:
-   - Large dBm reading with color coding (green/yellow/red)
-   - 20-segment signal bar for quick visual reference
-   - Estimated distance based on path loss model
-   - RSSI history chart for trend analysis
-   - Current/min/max/average statistics
-5. **Follow the Signal** - Move towards stronger signal (higher RSSI / closer distance)
-6. **Audio Alerts** - Enable audio for proximity tones that speed up as signal strengthens
-
-### Hand-off from WiFi Mode
-
-1. Open WiFi scanning mode and start a deep scan
-2. Click any network to open the detail drawer
-3. Click the "Locate" button in the drawer header
-4. WiFi Locate opens with the BSSID and SSID pre-filled
-5. Click "Start Locate" to begin tracking
-
-### Tips
-
-- Deep scan is required for continuous RSSI updates — WiFi Locate auto-starts it if needed
-- The WiFi scan is preserved when switching between WiFi and WiFi Locate modes
-- Signal lost overlay appears after 30 seconds without an update from the target
-- The distance estimate is approximate — environment preset significantly affects accuracy
-- Indoor environments with walls attenuate signal more than open field
-
-## GPS Mode
-
-1. **Start GPS** - Click "Start" to connect to gpsd and begin position tracking
-2. **View Map** - Your position appears on the interactive map with a track trail
-3. **Monitor Stats** - Speed, heading, altitude, and satellite count displayed in real-time
-4. **Record Track** - Enable track recording to save your path
-
-### Tips
-
-- Ensure gpsd is running: `sudo gpsd /dev/ttyUSB0 -F /var/run/gpsd.sock`
-- GPS fix may take 30-60 seconds after cold start
-- Accuracy improves with more satellites in view
-
 ## TSCM (Counter-Surveillance)
 
-1. **Select Sweep Type** - Choose from Quick Scan (2 min), Standard (5 min), Full Sweep (15 min), or presets for Wireless Cameras, Body-Worn Devices, or GPS Trackers
-2. **Select Scan Sources** - Toggle WiFi, Bluetooth, and/or RF/SDR scanning and select the appropriate interfaces
-3. **Select Baseline** - Optionally choose a previously recorded baseline to compare against
-4. **Start Sweep** - Click "Start Sweep" to begin scanning
-5. **Review Results** - Detected devices are classified and scored by threat level
-6. **Record Baseline** - In a known clean environment, record a baseline for future comparison
-7. **Export Report** - Generate PDF report, JSON annex, or CSV data
+RF sweep and baseline comparison with an RTL-SDR. WiFi and Bluetooth scanning are not part of this build.
 
-### Threat Levels
-
-- **Informational (0-2)** - Known or expected devices
-- **Needs Review (3-5)** - Unusual devices requiring assessment
-- **High Interest (6+)** - Multiple indicators warrant investigation
-
-### Tips
-
-- Record a baseline in a known clean environment before conducting sweeps
-- Use the meeting window feature to flag new RF signatures during sensitive periods
-- Full functionality requires WiFi adapter, Bluetooth adapter, and SDR hardware
-- Threat detection uses a database of 47K+ known tracker fingerprints
+1. **Choose a sweep type** - Quick, Standard, Full, or a custom range up to about 1.7 GHz
+2. **Record a baseline** - Sweep a known-clean environment first
+3. **Sweep and compare** - Review signals that are new or unusually strong
 
 ## Drone Intelligence
 
-1. **Open Mode** - Select "Drone Intel" from the Intel group in the navigation bar
-2. **Configure Interfaces** - Enter your WiFi interface name (must support monitor mode) for Remote ID detection
-3. **Set RTL-SDR Index** - If you have multiple RTL-SDR devices, enter the device index (default: 0)
-4. **Start** - Click "Start Scan" to activate all available detection vectors simultaneously
-5. **Monitor Contacts** - Detected drone contacts appear in the contact list with ID, vectors, risk level, and last seen time
-6. **View Map** - Contacts with GPS data from Remote ID are plotted on the live map
+Listens for 433/868 MHz drone control links with rtl_433. It does not decode Remote ID or scan 2.4/5.8 GHz, so contacts have no position.
 
-### Detection Vectors
-
-- **Remote ID (WiFi/BLE)** — Passive sniff of 802.11 beacon frames and BLE advertisements. Decodes ASTM F3411 payloads: drone GPS, operator ID, drone type, speed, altitude, and emergency status
-- **433/868 MHz RF** — RTL-SDR scans ISM bands for drone control link and telemetry RF signatures
-- **2.4/5.8 GHz** — HackRF (if present) sweeps video downlink bands for active drone transmissions
-
-### Risk Levels
-
-- **High** — Drone operating without Remote ID (non-compliant) or malformed ASTM frame. Warrants immediate attention.
-- **Medium** — Contact detected on multiple RF vectors, or significant RSSI difference between vectors (>15 dB). May indicate evasion or multi-radio platform.
-- **Low** — Compliant Remote ID broadcast, single detection vector. Standard consumer drone.
-
-### Tips
-
-- Remote ID is mandatory for drones >250g in the US (FAA) and EU (EU 2019/945) — absence of Remote ID is itself a significant indicator
-- WiFi adapter must support monitor mode; run `airmon-ng check kill` if other processes interfere
-- The contact map only shows drones that broadcast GPS coordinates via Remote ID
-- Contacts expire after 120 seconds of inactivity — the list shows only currently active drones
-- HackRF detection is passive (receive-only); no transmission occurs
+1. Select the RTL-SDR device
+2. Click **Start**
 
 ## Spy Stations
 
@@ -491,14 +331,6 @@ Digital Selective Calling monitoring runs alongside AIS:
 - Notable stations: UVB-76 "The Buzzer" (4625 kHz), E06 English Man, HM01 Cuban Numbers
 - Legal to monitor in most countries (check local regulations)
 - No decryption or content decoding is included — this is a reference database
-
-## Meshtastic
-
-1. **Connect Device** - Plug in a Meshtastic device via USB or connect via TCP
-2. **Start** - Click "Start" to connect to the mesh network
-3. **View Messages** - Real-time message stream from the mesh
-4. **View Nodes** - Connected nodes displayed with signal metrics (RSSI, SNR)
-5. **Send Messages** - Type messages to broadcast on the mesh
 
 ## Offline Mode
 
@@ -570,6 +402,6 @@ For complete documentation, see [Distributed Agents Guide](DISTRIBUTED_AGENTS.md
 
 ## Webhooks & Notifications
 
-INTERCEPT has a built-in alert engine that fires webhooks on decoded events. Configure rules in the Alerts panel to forward pager messages, ADS-B alerts, WiFi events, or anything else to Discord, Slack, n8n, Home Assistant, or any HTTP endpoint.
+INTERCEPT has a built-in alert engine that fires webhooks on decoded events. Configure rules in the Alerts panel to forward pager messages, ADS-B alerts, or anything else to Discord, Slack, n8n, Home Assistant, or any HTTP endpoint.
 
 See [WEBHOOKS.md](WEBHOOKS.md) for configuration, payload format, and Discord relay setup.

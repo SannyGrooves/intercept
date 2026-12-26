@@ -68,55 +68,7 @@ MODES = {
     "audio": _mode("/receiver/audio/start", "/receiver/audio/stop", "/receiver/audio/status", {"frequency": 100.0}),
     "scanner": _mode("/receiver/scanner/start", "/receiver/scanner/stop", "/receiver/scanner/status"),
     "rx_waterfall": _mode("/receiver/waterfall/start", "/receiver/waterfall/stop", None),
-    "subghz_receive": _mode(
-        "/subghz/receive/start",
-        "/subghz/receive/stop",
-        None,
-        {"frequency_hz": 433920000},
-        success="needs HackRF enumeration via hackrf_info; covered by test_subghz.py",
-    ),
-    "subghz_decode": _mode(
-        "/subghz/decode/start",
-        "/subghz/decode/stop",
-        None,
-        {"frequency_hz": 433920000},
-        success="needs HackRF enumeration via hackrf_info; covered by test_subghz.py",
-    ),
-    "subghz_sweep": _mode(
-        "/subghz/sweep/start",
-        "/subghz/sweep/stop",
-        None,
-        success="needs HackRF enumeration via hackrf_info; covered by test_subghz.py",
-    ),
-    "wifi": _mode(
-        "/wifi/v2/scan/start",
-        "/wifi/v2/scan/stop",
-        "/wifi/v2/scan/status",
-        success="a deep scan needs root and a monitor-mode interface",
-    ),
     "drone": _mode("/drone/start", "/drone/stop", "/drone/status"),
-    "bluetooth": _mode(
-        "/api/bluetooth/scan/start",
-        "/api/bluetooth/scan/stop",
-        "/api/bluetooth/scan/status",
-        missing_tool="scans through BlueZ over D-Bus; no executable is required",
-        success="needs BlueZ over D-Bus",
-    ),
-    "bt_locate": _mode(
-        "/bt_locate/start",
-        "/bt_locate/stop",
-        "/bt_locate/status",
-        {"mac_address": "AA:BB:CC:DD:EE:FF"},
-        missing_tool="scans through BlueZ over D-Bus; no executable is required",
-        success="needs BlueZ over D-Bus; a second start replaces the session by design",
-    ),
-    "meshtastic": _mode(
-        "/meshtastic/start",
-        "/meshtastic/stop",
-        "/meshtastic/status",
-        missing_tool="talks to a serial device through a library; see TestMeshtastic",
-        success="talks to a serial device through a library; see TestMeshtastic",
-    ),
 }
 
 # Modes outside the HTTP start/stop contract, and why:
@@ -406,7 +358,7 @@ def test_drone_stop_reaches_a_decoder_still_starting():
 
     detector = RFDetector(queue.Queue())
     with _decoders(installed=True), patch("utils.drone.rf_detector.subprocess.Popen", side_effect=slow_popen):
-        detector.start(rtl_sdr_index=0, use_hackrf=False)
+        detector.start(rtl_sdr_index=0)
         detector.stop()
         release.set()
         _wait_for(lambda: FakeProcess.instances and not _live(), "rtl_433 outlived stop()")
@@ -515,11 +467,10 @@ class TestLifecycleRecord:
 
 
 def test_drone_claims_its_sdr_and_reports_the_sources_it_started(client, lifecycle):
-    """Each drone source is optional, but the run reports which ones started,
-    and the RTL-SDR it uses is claimed until stop."""
+    """The run reports its source, and the RTL-SDR it uses is claimed until stop."""
     spec = lifecycle("drone")
     with _decoders(installed=True):
-        resp = client.post(spec["start"], json={"rtl_sdr_index": 0, "use_hackrf": False})
+        resp = client.post(spec["start"], json={"rtl_sdr_index": 0})
         assert resp.status_code == 200, _message(resp)
         assert resp.get_json()["vectors"] == ["RTL433"]
         assert client.get("/drone/status").get_json()["vectors"] == ["RTL433"]
@@ -546,15 +497,3 @@ def test_aprs_status_reports_the_frequency_it_is_running_on(client, lifecycle):
 
         client.post(spec["stop"], json={})
         assert client.get(spec["status"]).get_json()["frequency"] is None
-
-
-@pytest.mark.parametrize("mode", ["subghz_receive", "subghz_decode", "subghz_sweep"])
-def test_subghz_missing_tool_is_not_a_conflict(client, lifecycle, mode):
-    """A missing HackRF tool is a 400 with install advice, like every other
-    mode; 409 is kept for a start that conflicts with one already running."""
-    spec = lifecycle(mode)
-    with _decoders(installed=False):
-        resp = client.post(spec["start"], json=spec["body"])
-    assert resp.status_code == 400, (resp.status_code, _message(resp))
-    assert resp.get_json()["error_type"] == "TOOL_MISSING"
-    assert "not found" in _message(resp)

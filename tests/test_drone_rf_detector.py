@@ -46,30 +46,6 @@ def test_rtl433_non_json_line_ignored(detector):
     assert q.empty()
 
 
-def test_hackrf_sweep_line_emits_observation(detector):
-    det, q = detector
-    # hackrf_sweep CSV: date, time, hz_low, hz_high, hz_bin_width, num_samples, db, db, ...
-    hz_low = 2_440_000_000
-    hz_high = 2_441_000_000
-    sweep_line = f"2026-05-03, 12:00:00, {hz_low}, {hz_high}, 1000000, 10, -45.2, -46.1, -44.8"
-    det._handle_hackrf_line(sweep_line)
-    obs = q.get_nowait()
-    assert isinstance(obs, RFObservation)
-    assert obs.hardware == "HACKRF"
-    assert obs.frequency_hz == (hz_low + hz_high) // 2
-    assert obs.rssi < 0
-
-
-def test_hackrf_sweep_below_threshold_ignored(detector):
-    det, q = detector
-    hz_low = 2_440_000_000
-    hz_high = 2_441_000_000
-    # Very low power — should be ignored (below -90 dBm threshold)
-    sweep_line = f"2026-05-03, 12:00:00, {hz_low}, {hz_high}, 1000000, 10, -95.0, -96.0, -95.5"
-    det._handle_hackrf_line(sweep_line)
-    assert q.empty()
-
-
 def test_out_of_band_frequency_ignored(detector):
     det, q = detector
     # 915 MHz is not in any drone band
@@ -88,7 +64,7 @@ def test_start_stop(detector):
         patch("subprocess.Popen", return_value=mock_proc),
         patch("utils.drone.rf_detector.shutil.which", return_value=None),
     ):
-        det.start(rtl_sdr_index=0, use_hackrf=False)
+        det.start(rtl_sdr_index=0)
     assert det.running
     det.stop()
     assert not det.running

@@ -39,9 +39,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/smittix/intercept"
-Repository = "https://github.com/smittix/intercept"
-Issues = "https://github.com/smittix/intercept/issues"
+Homepage = "https://github.com/SannyGrooves/intercept"
+Repository = "https://github.com/SannyGrooves/intercept"
+Issues = "https://github.com/SannyGrooves/intercept/issues"
 
 [project.optional-dependencies]
 dev = [

@@ -73,11 +73,11 @@ WiFi scanning and locate, Bluetooth scanning and locate, Sub-GHz (HackRF), the G
 ```bash
 git clone https://github.com/SannyGrooves/intercept.git
 cd intercept
-./setup.sh          # Interactive menu (first run launches setup wizard)
+./setup.sh --profile=full   # Install everything the supported modes need
 sudo ./start.sh
 ```
 
-On first run, `setup.sh` launches a **guided wizard** that detects your OS, lets you choose install profiles, sets up the Python environment, and optionally configures environment variables and PostgreSQL.
+Run `./setup.sh` without options for the interactive menu instead. On first run it launches a **guided wizard** that detects your OS, lets you choose install profiles, sets up the Python environment, and optionally configures environment variables and PostgreSQL.
 
 On subsequent runs, it opens an **interactive menu**:
 

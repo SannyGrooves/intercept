@@ -1034,6 +1034,9 @@ def kill_all() -> Response:
     from routes import adsb as adsb_module
     from routes import ais as ais_module
     from routes import radiosonde as radiosonde_module
+    from utils.autoscan import scanner
+
+    scanner.stop()  # or it would start the next sweep after its rtl_power is killed
 
     killed = []
     # Exact process names (pkill -x), not substrings of any command line: as

@@ -52,6 +52,10 @@ This fork of [smittix/intercept](https://github.com/smittix/intercept) keeps onl
 | TSCM | RF sweep and baseline comparison | No WiFi or Bluetooth scanning; up to about 1.7 GHz |
 | Drone Intelligence | 433/868 MHz control links | No Remote ID or 2.4/5.8 GHz |
 
+### Antenna scanner
+
+The antenna button in the top bar, on every page, scans the bands for active frequencies with `rtl_power` and saves what it finds, like the Autoscan of sdr-radio-dashboard. It preselects the bands of the tool you have open; **Use** puts a found frequency into that tool. A dongle does one job at a time, so stop the decoder on it first. HF below 24 MHz is not scanned.
+
 ### No radio needed
 
 Satellite pass prediction, Space Weather, Spy Stations, WebSDR (remote KiwiSDR receivers), activity feed, remote agents and offline mode.

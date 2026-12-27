@@ -13,6 +13,7 @@ def register_blueprints(app):
     from .ais import ais_bp
     from .alerts import alerts_bp
     from .aprs import aprs_bp
+    from .autoscan import autoscan_bp
     from .controller import controller_bp
     from .drone import drone_bp
     from .dsc import dsc_bp
@@ -83,6 +84,7 @@ def register_blueprints(app):
     app.register_blueprint(drone_bp)  # Drone intelligence / UAV detection
     app.register_blueprint(observations_bp)  # Activity feed across modes
     app.register_blueprint(messages_bp)  # Decoded-message database
+    app.register_blueprint(autoscan_bp)  # Antenna autoscan shared by all tools
 
     # Every blueprint here is a JSON API driven by fetch(), so none carries a
     # CSRF form token and all are exempt. The exemption is blanket on purpose:

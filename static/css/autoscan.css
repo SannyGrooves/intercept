@@ -1,0 +1,18 @@
+.autoscan-panel {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 10000; display: none; flex-direction: column; gap: 10px;
+    width: min(420px, 100vw); box-sizing: border-box; padding: 14px; overflow: hidden;
+    background: var(--bg-secondary, #101820); color: var(--text-primary, #e6edf3);
+    border-left: 1px solid var(--border-color, #2b3a47); font-size: 12px;
+}
+.autoscan-panel.open { display: flex; }
+.autoscan-panel header, .autoscan-row { display: flex; justify-content: space-between; gap: 8px; }
+.autoscan-panel label { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.autoscan-panel input, .autoscan-panel select, .autoscan-panel button {
+    background: var(--bg-primary, #0a0f14); color: inherit; font: inherit; min-width: 0;
+    border: 1px solid var(--border-color, #2b3a47); border-radius: 4px; padding: 5px 8px;
+}
+.autoscan-panel button { cursor: pointer; }
+.autoscan-row > button { flex: 1; }
+.autoscan-results { flex: 1; overflow: auto; }
+.autoscan-results table { width: 100%; border-collapse: collapse; font-family: var(--font-mono, monospace); }
+.autoscan-results th, .autoscan-results td { text-align: left; padding: 3px 4px; border-bottom: 1px solid var(--border-color, #2b3a47); }
